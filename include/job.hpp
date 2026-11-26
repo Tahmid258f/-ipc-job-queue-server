@@ -1,0 +1,57 @@
+#ifndef JOB_HPP
+#define JOB_HPP
+
+// Job execution status
+enum JobStatus
+{
+    PENDING,
+    RUNNING,
+    COMPLETED,
+    FAILED,
+    CANCELLED
+};
+
+// Job priority
+enum JobPriority
+{
+    HIGH = 1,
+    MEDIUM = 2,
+    LOW = 3
+};
+
+// Job types
+enum JobType
+{
+    FACTORIAL = 1,
+    PRIME_CHECK,
+    SUMMATION,
+    SORTING,
+    FIBONACCI
+};
+
+// Common job information
+struct Job
+{
+    int jobId;
+    int clientId;
+
+    JobType jobType;
+    JobPriority priority;
+    JobStatus status;
+
+    int inputNumber;
+
+    char inputData[256];
+    char result[256];
+
+    int workerPid;
+};
+
+// System V message structure
+struct JobMessage
+{
+    long mtype;
+    Job job;
+};
+
+#endif
