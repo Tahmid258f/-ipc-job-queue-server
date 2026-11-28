@@ -1,16 +1,24 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra -Wpedantic -Iinclude
 
-TARGET = bin/server
+SERVER = bin/server
+CLIENT = bin/client
 
-SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp
-OBJ = $(SRC:src/%.cpp=build/%.o)
+SERVER_SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp
+SERVER_OBJ = $(SERVER_SRC:src/%.cpp=build/%.o)
 
-all: $(TARGET)
+CLIENT_SRC = src/client_main.cpp src/client.cpp src/job_manager.cpp
+CLIENT_OBJ = $(CLIENT_SRC:src/%.cpp=build/%.o)
 
-$(TARGET): $(OBJ)
+all: $(SERVER) $(CLIENT)
+
+$(SERVER): $(SERVER_OBJ)
 	mkdir -p bin
-	$(CXX) $(CXXFLAGS) $(OBJ) -o $(TARGET)
+	$(CXX) $(CXXFLAGS) $(SERVER_OBJ) -o $(SERVER)
+
+$(CLIENT): $(CLIENT_OBJ)
+	mkdir -p bin
+	$(CXX) $(CXXFLAGS) $(CLIENT_OBJ) -o $(CLIENT)
 
 build/%.o: src/%.cpp
 	mkdir -p build

@@ -1,5 +1,5 @@
 #include <iostream>
-
+#include<sstream>
 
 #include "job_manager.hpp"
 
@@ -25,8 +25,29 @@ bool validateJob(const Job &job)
     if (job.priority < HIGH || job.priority > LOW)
         return false;
 
-    if (job.inputNumber < 0)
-        return false;
+    if (job.jobType == SORTING)
+    {
+        if (job.inputData[0] == '\0')
+            return false;
+
+        stringstream ss(job.inputData);
+
+        int number;
+        int numberCount = 0;
+
+        while (ss >> number)
+        {
+            numberCount++;
+        }
+
+        if (!ss.eof() || numberCount == 0)
+            return false;
+    }
+    else
+    {
+        if (job.inputNumber < 0)
+            return false;
+    }
 
     return true;
 }
@@ -60,6 +81,10 @@ void displayJob(const Job &job)
     cout << "Priority: " << job.priority << endl;
     cout << "Status: " << job.status << endl;
     cout << "Input Number: " << job.inputNumber << endl;
+    if (job.jobType == SORTING)
+    {
+        cout << "Input Data: " << job.inputData << endl;
+    }
     cout << "Worker PID: " << job.workerPid << endl;
 
     cout << "Result: " << job.result << endl;
