@@ -7,7 +7,7 @@ CLIENT = bin/client
 SERVER_SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp
 SERVER_OBJ = $(SERVER_SRC:src/%.cpp=build/%.o)
 
-CLIENT_SRC = src/client_main.cpp src/client.cpp src/job_manager.cpp
+CLIENT_SRC = src/client_main.cpp src/client.cpp src/job_manager.cpp src/client_ipc.cpp
 CLIENT_OBJ = $(CLIENT_SRC:src/%.cpp=build/%.o)
 
 all: $(SERVER) $(CLIENT)

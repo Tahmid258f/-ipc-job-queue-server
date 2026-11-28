@@ -3,6 +3,7 @@
 #include <vector>
 #include "client.hpp"
 #include "job_manager.hpp"
+#include "client_ipc.hpp"
 using namespace std;
 
 int main()
@@ -44,12 +45,30 @@ int main()
             // Check whether job was created
             if (job.jobId == 0)
             {
-                cout << "\nJob creation failed!" << endl;
+               cout << "\nJob creation failed!" << endl;
             }
             else
             {
-                 jobHistory.push_back(job);
-            }
+               // Connect to server message queue
+               int queueId = connectToMessageQueue();
+
+               if (queueId == -1)
+               {
+                    cout << "Could not connect to server!" << endl;
+               }
+        else
+        {
+              // Submit job to server
+              if (submitJob(queueId, job))
+              {
+                   jobHistory.push_back(job);
+              }
+              else
+              {
+                    cout << "Job submission failed!" << endl;
+              }
+         }
+      }
         }
         else if (choice == 2)
         {
