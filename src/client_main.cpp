@@ -1,13 +1,15 @@
 #include <iostream>
-
+#include <unistd.h>
+#include <vector>
 #include "client.hpp"
-
+#include "job_manager.hpp"
 using namespace std;
 
 int main()
 {
-    int clientId = 101;
+    int clientId = getpid();
     int choice;
+    vector<Job> jobHistory;
 
     cout << "================================" << endl;
     cout << "       IPC JOB QUEUE CLIENT     " << endl;
@@ -19,7 +21,8 @@ int main()
     {
         cout << "\n========== CLIENT MENU ==========" << endl;
         cout << "1. Submit New Job" << endl;
-        cout << "2. Exit" << endl;
+        cout << "2. View Job History" << endl;
+        cout << "3. Exit" << endl;
 
         cout << "\nSelect Option: ";
         cin >> choice;
@@ -43,11 +46,31 @@ int main()
             {
                 cout << "\nJob creation failed!" << endl;
             }
+            else
+            {
+                 jobHistory.push_back(job);
+            }
         }
         else if (choice == 2)
         {
-            cout << "\nClient exited successfully." << endl;
-            break;
+                  cout << "\n========== JOB HISTORY ==========" << endl;
+
+                  if (jobHistory.empty())
+                  {
+                            cout << "No jobs found!" << endl;
+                  }
+                  else
+                  {
+                             for (const Job &job : jobHistory)
+                             {
+                                    displayJob(job);
+                             }
+                   }
+        }
+        else if (choice == 3)
+        {
+                   cout << "\nClient exited successfully." << endl;
+                   break;
         }
         else
         {
