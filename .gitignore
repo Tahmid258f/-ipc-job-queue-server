@@ -1,0 +1,10 @@
+
+# Compiled files
+bin/
+build/
+
+# Object files
+*.o
+
+# Executable files
+*.out
