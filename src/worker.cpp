@@ -7,6 +7,7 @@
 
 #include "worker.hpp"
 #include "job.hpp"
+#include "job_executor.hpp"
 
 using namespace std;
 
@@ -59,12 +60,14 @@ void runWorker(int workerId, int queueId)
     {
         cerr << "Worker " << workerId
              << ": Failed to configure SIGTERM." << endl;
+
+        sigprocmask(SIG_SETMASK, &oldSet, nullptr);
         return;
     }
     // Restore original signal mask
     if (sigprocmask(SIG_SETMASK, &oldSet, nullptr) == -1)
     {
-        cerr << "Worker " << workerId<< ": Failed to restore signal mask." << endl;
+        cerr << "Worker " << workerId << ": Failed to restore signal mask." << endl;
         return;
     }
 
@@ -72,39 +75,71 @@ void runWorker(int workerId, int queueId)
          << " started. PID: " << getpid() << endl;
 
     // Receive jobs from message queue
-while (!workerShutdownRequested)
-{
-    JobMessage message{};
-
-    ssize_t received = msgrcv(
-        queueId,
-        &message,
-        sizeof(Job),
-        -3,
-        IPC_NOWAIT
-    );
-
-    if (received == -1)
+    while (!workerShutdownRequested)
     {
-        if (errno == ENOMSG)
+        JobMessage message{};
+
+        ssize_t received = msgrcv(
+            queueId,
+            &message,
+            sizeof(Job),
+            -3,
+            IPC_NOWAIT);
+
+        if (received == -1)
         {
-            usleep(100000);
-            continue;
+            if (errno == ENOMSG)
+            {
+                usleep(100000);
+                continue;
+            }
+
+            if (errno == EINTR)
+            {
+                continue;
+            }
+
+            perror("Worker failed to receive job");
+            break;
         }
 
-        if (errno == EINTR)
+        cout << "Worker " << workerId
+             << " received Job ID: "
+             << message.job.jobId << endl;
+
+        // Mark job as running
+        message.job.status = RUNNING;
+        message.job.workerPid = getpid();
+
+        cout << "Worker " << workerId
+             << " is executing Job ID: "
+             << message.job.jobId << endl;
+
+        // Execute the job
+        bool success = executeJob(
+            message.job,
+            message.job.result);
+
+        // Update job status
+        if (success)
         {
-            continue;
+            message.job.status = COMPLETED;
+
+            cout << "Job " << message.job.jobId
+                 << " completed successfully." << endl;
+        }
+        else
+        {
+            message.job.status = FAILED;
+
+            cout << "Job " << message.job.jobId
+                 << " failed." << endl;
         }
 
-        perror("Worker failed to receive job");
-        break;
+        // Display result
+        cout << "Result: "
+             << message.job.result << endl;
     }
-
-    cout << "Worker " << workerId
-         << " received Job ID: "
-         << message.job.jobId << endl;
-}
 
     cout << "Worker " << workerId
          << " shutting down. PID: " << getpid() << endl;
