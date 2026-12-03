@@ -1,0 +1,40 @@
+{
+  "totalWorkers": 3,
+  "jobCount": 1,
+  "workers": [
+    {
+      "workerId": 1,
+      "pid": 6334,
+      "status": "IDLE",
+      "currentJobId": 0,
+      "completedJobs": 0
+    },
+    {
+      "workerId": 2,
+      "pid": 6335,
+      "status": "IDLE",
+      "currentJobId": 0,
+      "completedJobs": 0
+    },
+    {
+      "workerId": 3,
+      "pid": 6336,
+      "status": "IDLE",
+      "currentJobId": 0,
+      "completedJobs": 1
+    }
+  ],
+  "jobs": [
+    {
+      "jobId": 8712001,
+      "clientId": 8712,
+      "jobType": "Factorial",
+      "priority": 1,
+      "status": "COMPLETED",
+      "inputNumber": 5,
+      "workerPid": 6336,
+      "inputData": "",
+      "result": "120"
+    }
+  ]
+}

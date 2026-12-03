@@ -1,5 +1,7 @@
+
 #include <iostream>
-#include<sstream>
+#include <sstream>
+#include <unistd.h>
 
 #include "job_manager.hpp"
 
@@ -9,8 +11,7 @@ using namespace std;
 int generateJobId()
 {
     static int nextJobId = 1;
-
-    return nextJobId++;
+    return (getpid() * 1000) + nextJobId++;
 }
 
 // Validate job information
@@ -31,14 +32,11 @@ bool validateJob(const Job &job)
             return false;
 
         stringstream ss(job.inputData);
-
         int number;
         int numberCount = 0;
 
         while (ss >> number)
-        {
             numberCount++;
-        }
 
         if (!ss.eof() || numberCount == 0)
             return false;
@@ -66,7 +64,6 @@ Job createJob(int clientId, JobType type,
     job.inputNumber = inputNumber;
     job.workerPid = 0;
 
-
     return job;
 }
 
@@ -74,20 +71,17 @@ Job createJob(int clientId, JobType type,
 void displayJob(const Job &job)
 {
     cout << "\n----- Job Information -----" << endl;
-
     cout << "Job ID: " << job.jobId << endl;
     cout << "Client ID: " << job.clientId << endl;
     cout << "Job Type: " << job.jobType << endl;
     cout << "Priority: " << job.priority << endl;
     cout << "Status: " << job.status << endl;
     cout << "Input Number: " << job.inputNumber << endl;
+
     if (job.jobType == SORTING)
-    {
         cout << "Input Data: " << job.inputData << endl;
-    }
+
     cout << "Worker PID: " << job.workerPid << endl;
-
     cout << "Result: " << job.result << endl;
-
     cout << "---------------------------" << endl;
 }

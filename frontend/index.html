@@ -17,14 +17,18 @@
 <main>
 
     <section id="dashboard-summary">
+        <h2>Dashboard Overview</h2>
+
         <div>
             <h3>Total Workers</h3>
             <p id="total-workers">0</p>
         </div>
+
         <div>
             <h3>Running Jobs</h3>
             <p id="running-jobs">0</p>
         </div>
+
         <div>
             <h3>Completed Jobs</h3>
             <p id="completed-jobs">0</p>
@@ -60,9 +64,12 @@
 
             <div class="form-group">
                 <label for="jobInput">Job Input</label>
-                <input type="text" id="jobInput"
+                <input
+                    type="text"
+                    id="jobInput"
                     placeholder="Enter a number or list of numbers"
-                    required>
+                    required
+                >
             </div>
 
             <button type="submit" id="submitButton">
@@ -74,9 +81,11 @@
         <div id="responseMessage" class="response-message"></div>
     </section>
 
-    <section>
+    <section id="worker-status">
         <h2>Worker Status</h2>
-        <div id="worker-list"></div>
+        <div id="worker-list">
+            <!-- Worker information appears here -->
+        </div>
     </section>
 
     <section id="execution-results">
@@ -92,6 +101,7 @@
                     <th>Status</th>
                 </tr>
             </thead>
+
             <tbody id="job-results"></tbody>
         </table>
     </section>

@@ -1,32 +1,32 @@
+
 #include <iostream>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#include <csignal>
-#include <cerrno>
 #include <sys/ipc.h>
 #include <sys/msg.h>
-#include "ipc_config.hpp"
+#include <sys/shm.h>
+#include <csignal>
+#include <cerrno>
 
 #include "server.hpp"
 #include "worker.hpp"
+#include "ipc_config.hpp"
+#include "shared_memory.hpp"
+#include "semaphore.hpp"
 
 using namespace std;
 
-// Global shutdown flag
 volatile sig_atomic_t shutdownRequested = 0;
 
-// Signal handler
 void handleSignal(int signal)
 {
     (void)signal;
     shutdownRequested = 1;
 }
 
-// Create System V message queue
 int createMessageQueue()
 {
-    // Generate IPC key
     key_t key = ftok(IPC_KEY_PATH, IPC_PROJECT_ID);
 
     if (key == -1)
@@ -35,7 +35,6 @@ int createMessageQueue()
         return -1;
     }
 
-    // Create a new message queue
     int queueId = msgget(
         key,
         IPC_CREAT | IPC_EXCL | IPC_PERMISSIONS
@@ -47,77 +46,112 @@ int createMessageQueue()
         return -1;
     }
 
-    cout << "Message Queue created successfully."
-         << " Queue ID: " << queueId << endl;
+    cout << "Message Queue created. ID: "
+         << queueId << endl;
 
     return queueId;
 }
 
 void startServer()
 {
-    // Block SIGINT to prevent signal race condition
-    sigset_t blockSet, oldSet;
+    shutdownRequested = 0;
 
+    sigset_t blockSet, oldSet;
     sigemptyset(&blockSet);
     sigaddset(&blockSet, SIGINT);
 
     if (sigprocmask(SIG_BLOCK, &blockSet, &oldSet) == -1)
     {
-        cerr << "Failed to block SIGINT." << endl;
+        perror("Failed to block SIGINT");
         return;
     }
 
-    // Configure SIGINT handler
-    struct sigaction sa;
-
+    struct sigaction sa{};
     sa.sa_handler = handleSignal;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
     if (sigaction(SIGINT, &sa, nullptr) == -1)
     {
-        cerr << "Failed to configure SIGINT handler." << endl;
+        perror("Failed to configure SIGINT handler");
         sigprocmask(SIG_SETMASK, &oldSet, nullptr);
         return;
     }
 
     cout << "Server started. PID: " << getpid() << endl;
-    // Create message queue
+
     int queueId = createMessageQueue();
 
     if (queueId == -1)
     {
-        cerr << "Server failed to create message queue."
-             << endl;
-
         sigprocmask(SIG_SETMASK, &oldSet, nullptr);
         return;
     }
 
-    pid_t workerPids[3];
+    int shmid = createSharedMemory();
+
+    if (shmid == -1)
+    {
+        msgctl(queueId, IPC_RMID, nullptr);
+        sigprocmask(SIG_SETMASK, &oldSet, nullptr);
+        return;
+    }
+
+    SharedMemoryData *sharedData = attachSharedMemory(shmid);
+
+    if (sharedData == nullptr)
+    {
+        shmctl(shmid, IPC_RMID, nullptr);
+        msgctl(queueId, IPC_RMID, nullptr);
+        sigprocmask(SIG_SETMASK, &oldSet, nullptr);
+        return;
+    }
+
+    sharedData->jobCount = 0;
+
+    for (int i = 0; i < MAX_WORKERS; i++)
+    {
+        sharedData->workers[i].workerId = i + 1;
+        sharedData->workers[i].pid = 0;
+        sharedData->workers[i].status = WORKER_IDLE;
+        sharedData->workers[i].currentJobId = 0;
+        sharedData->workers[i].completedJobs = 0;
+    }
+
+    int semid = createSemaphore();
+
+    if (semid == -1)
+    {
+        detachSharedMemory(sharedData);
+        shmctl(shmid, IPC_RMID, nullptr);
+        msgctl(queueId, IPC_RMID, nullptr);
+        sigprocmask(SIG_SETMASK, &oldSet, nullptr);
+        return;
+    }
+
+    pid_t workerPids[MAX_WORKERS];
     int workerCount = 0;
 
-    // Create three worker processes
-    for (int i = 1; i <= 3; i++)
+    for (int i = 1; i <= MAX_WORKERS; i++)
     {
         pid_t pid = fork();
 
         if (pid == 0)
         {
-            runWorker(i, queueId);
+            sigprocmask(SIG_SETMASK, &oldSet, nullptr);
+            runWorker(i, sharedData, semid);
             _exit(0);
         }
         else if (pid > 0)
         {
-            workerPids[workerCount] = pid;
-            workerCount++;
+            workerPids[workerCount++] = pid;
 
             cout << "Created Worker " << i
                  << " with PID: " << pid << endl;
         }
         else
         {
-            cerr << "Failed to create Worker " << i << endl;
+            perror("fork failed");
             shutdownRequested = 1;
             break;
         }
@@ -126,34 +160,24 @@ void startServer()
     cout << "\nTotal workers created: "
          << workerCount << endl;
 
-    cout << "Server is waiting for shutdown instructions."
-         << endl;
+    cout << "Server waiting for shutdown signal..." << endl;
 
-    // Wait for SIGINT unless worker creation failed
     while (!shutdownRequested)
     {
         sigsuspend(&oldSet);
     }
 
-    cout << "\nShutdown signal received by server." << endl;
-
-    // Send SIGTERM to all workers
-    cout << "\nStopping workers..." << endl;
+    cout << "\nShutdown signal received." << endl;
 
     for (int i = 0; i < workerCount; i++)
     {
-        if (kill(workerPids[i], SIGTERM) == -1)
-        {
-            cerr << "Failed to stop Worker "
-                 << i + 1 << endl;
-        }
+        if (kill(workerPids[i], SIGTERM) == -1 && errno != ESRCH)
+            perror("Failed to stop worker");
     }
 
-    // Wait for all workers to terminate
     for (int i = 0; i < workerCount; i++)
     {
         int status;
-
         pid_t result;
 
         do
@@ -163,44 +187,27 @@ void startServer()
         while (result == -1 && errno == EINTR);
 
         if (result == -1)
-        {
-            cerr << "Failed to wait for Worker "
-                 << i + 1 << endl;
-        }
-        else if (WIFEXITED(status))
-        {
-            if (WEXITSTATUS(status) == 0)
-            {
-                cout << "Worker " << i + 1
-                     << " exited successfully." << endl;
-            }
-            else
-            {
-                cerr << "Worker " << i + 1
-                     << " exited with error code: "
-                     << WEXITSTATUS(status) << endl;
-            }
-        }
-        else if (WIFSIGNALED(status))
-        {
-            cerr << "Worker " << i + 1
-                 << " terminated by signal: "
-                 << WTERMSIG(status) << endl;
-        }
+            perror("waitpid failed");
+        else
+            cout << "Worker " << i + 1
+                 << " stopped." << endl;
     }
 
-    cout << "\nAll workers have been stopped." << endl;
-        // Remove message queue
-    if (msgctl(queueId, IPC_RMID, nullptr) == -1)
-    {
-        perror("Failed to remove message queue");
-    }
+    detachSharedMemory(sharedData);
+
+    if (shmctl(shmid, IPC_RMID, nullptr) == -1)
+        perror("Shared Memory removal failed");
     else
-    {
-        cout << "Message Queue removed successfully." << endl;
-    }
+        cout << "Shared Memory removed." << endl;
+
+    removeSemaphore(semid);
+
+    if (msgctl(queueId, IPC_RMID, nullptr) == -1)
+        perror("Message Queue removal failed");
+    else
+        cout << "Message Queue removed." << endl;
+
     cout << "Server shutdown complete." << endl;
 
-    // Restore original signal mask
     sigprocmask(SIG_SETMASK, &oldSet, nullptr);
 }
