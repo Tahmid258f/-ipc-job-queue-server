@@ -17,8 +17,8 @@
             <a class="active" href="#">Dashboard</a>
             <a href="#submit">Submit Job</a>
             <a href="#queue">Job Queue</a>
-            <a href="#">Workers</a>
-            <a href="#">Results</a>
+            <a href="#worker-status">Workers</a>
+            <a href="#execution-results">Results</a>
             <a href="#">Activity Logs</a>
         </nav>
     </div>
@@ -119,9 +119,64 @@
 
         </section>
 
+        <!-- Dashboard Summary (Tanzim: worker monitoring) -->
+        <section class="stats" id="dashboard-summary">
+
+            <div class="card">
+                <p>Total Workers</p>
+                <h2 id="total-workers">3</h2>
+            </div>
+
+            <div class="card">
+                <p>Running Jobs</p>
+                <h2 id="running-jobs">0</h2>
+            </div>
+
+            <div class="card">
+                <p>Completed Jobs (Workers)</p>
+                <h2 id="completed-jobs">0</h2>
+            </div>
+
+        </section>
+
+        <!-- Worker Status -->
+        <section class="panel" id="worker-status">
+
+            <h2>Worker Status</h2>
+
+            <div id="worker-list">
+                <!-- Worker information will appear here -->
+            </div>
+
+        </section>
+
+        <!-- Execution Results -->
+        <section class="panel" id="execution-results">
+
+            <h2>Execution Results</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Job Type</th>
+                        <th>Worker PID</th>
+                        <th>Result</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="job-results">
+                    <!-- Job results will appear here -->
+                </tbody>
+            </table>
+
+        </section>
+
     </main>
 
     <script src="js/app.js"></script>
+    <script src="script.js"></script>
 
 </body>
 </html>

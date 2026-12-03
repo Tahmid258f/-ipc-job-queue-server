@@ -4,7 +4,7 @@ CXXFLAGS = -std=c++17 -Wall -Wextra -Wpedantic -Iinclude
 SERVER = bin/server
 CLIENT = bin/client
 
-SERVER_SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp src/job_executor.cpp
+SERVER_SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp src/job_executor.cpp src/shared_memory.cpp src/semaphore.cpp
 SERVER_OBJ = $(SERVER_SRC:src/%.cpp=build/%.o)
 
 CLIENT_SRC = src/client_main.cpp src/client.cpp src/job_manager.cpp src/client_ipc.cpp

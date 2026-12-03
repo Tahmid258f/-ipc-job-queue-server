@@ -1,58 +1,361 @@
+
 #include <iostream>
 #include <unistd.h>
 #include <csignal>
+#include <cstdint>
+#include <vector>
+#include <algorithm>
+#include <string>
+#include <sstream>
 #include <sys/ipc.h>
 #include <sys/msg.h>
 #include <cerrno>
+#include <cstdio>
 
 #include "worker.hpp"
 #include "job.hpp"
-#include "job_executor.hpp"
+#include "ipc_config.hpp"
+#include "shared_memory.hpp"
+#include "semaphore.hpp"
 
 using namespace std;
 
-// Worker shutdown flag
-volatile sig_atomic_t workerShutdownRequested = 0;
+volatile sig_atomic_t shutdownRequested = 0;
 
-// SIGTERM handler
-void handleWorkerSignal(int signal)
+// Signal Handler
+void handleShutdownSignal(int signal)
 {
-    (void)signal;
-    workerShutdownRequested = 1;
+    if (signal == SIGTERM)
+    {
+        shutdownRequested = 1;
+    }
 }
 
-void runWorker(int workerId, int queueId)
+// ==================================
+// FACTORIAL
+// ==================================
+uint64_t calculateFactorial(int number)
 {
-    sigset_t blockSet, oldSet;
-
-    sigemptyset(&blockSet);
-    sigaddset(&blockSet, SIGTERM);
-
-    if (sigprocmask(SIG_BLOCK, &blockSet, &oldSet) == -1)
+    if (number < 0 || number > 20)
     {
-        cerr << "Worker " << workerId
-             << ": Failed to block SIGTERM." << endl;
-        return;
+        return 0;
     }
-    struct sigaction sa;
 
-    // Ignore SIGINT
-    sa.sa_handler = SIG_IGN;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
+    uint64_t result = 1;
 
-    if (sigaction(SIGINT, &sa, nullptr) == -1)
+    for (int i = 1; i <= number; i++)
+    {
+        result *= i;
+    }
+
+    return result;
+}
+
+// ==================================
+// PRIME CHECK
+// ==================================
+bool isPrime(int number)
+{
+    if (number <= 1)
+    {
+        return false;
+    }
+
+    for (int i = 2; i <= number / i; i++)
+    {
+        if (number % i == 0)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// ==================================
+// SUMMATION
+// ==================================
+uint64_t calculateSummation(int number)
+{
+    if (number < 0)
+    {
+        return 0;
+    }
+
+    uint64_t result = 0;
+
+    for (int i = 1; i <= number; i++)
+    {
+        result += i;
+    }
+
+    return result;
+}
+
+// ==================================
+// SORTING
+// ==================================
+vector<int> sortNumbers(const vector<int> &numbers)
+{
+    vector<int> sortedNumbers = numbers;
+
+    sort(sortedNumbers.begin(), sortedNumbers.end());
+
+    return sortedNumbers;
+}
+
+// ==================================
+// FIBONACCI
+// ==================================
+string generateFibonacci(int terms)
+{
+    if (terms < 0 || terms > 90)
+    {
+        return "Invalid input";
+    }
+
+    unsigned long long first = 0;
+    unsigned long long second = 1;
+
+    stringstream output;
+
+    for (int i = 0; i < terms; i++)
+    {
+        if (i > 0)
+        {
+            output << " ";
+        }
+
+        output << first;
+
+        unsigned long long next = first + second;
+        first = second;
+        second = next;
+    }
+
+    return output.str();
+}
+
+// ==================================
+// CONNECT TO MESSAGE QUEUE
+// ==================================
+int connectToWorkerQueue()
+{
+    key_t key = ftok(IPC_KEY_PATH, IPC_PROJECT_ID);
+
+    if (key == -1)
+    {
+        perror("ftok failed");
+        return -1;
+    }
+
+    int queueId = msgget(key, IPC_PERMISSIONS);
+
+    if (queueId == -1)
+    {
+        perror("msgget failed");
+        return -1;
+    }
+
+    return queueId;
+}
+
+// ==================================
+// RECEIVE JOB
+// ==================================
+bool receiveJob(int queueId, Job &job)
+{
+    JobMessage message{};
+
+    ssize_t received = msgrcv(
+        queueId,
+        &message,
+        sizeof(Job),
+        -3,
+        IPC_NOWAIT
+    );
+
+    if (received == -1)
+    {
+        if (errno == ENOMSG)
+        {
+            return false;
+        }
+
+        perror("msgrcv failed");
+        return false;
+    }
+
+    job = message.job;
+
+    return true;
+}
+
+// ==================================
+// DISPLAY WORKER JOB
+// ==================================
+void displayWorkerJob(const Job &job)
+{
+    cout << "Worker received Job ID: "
+         << job.jobId << endl;
+
+    cout << "Job Type: "
+         << job.jobType << endl;
+
+    cout << "Input Number: "
+         << job.inputNumber << endl;
+}
+
+// ==================================
+// EXECUTE JOB
+// ==================================
+bool executeJob(Job &job, int workerId)
+{
+    job.status = RUNNING;
+    job.workerPid = getpid();
+
+    string result;
+
+    switch (job.jobType)
+    {
+        case FACTORIAL:
+            if (job.inputNumber < 0 || job.inputNumber > 20)
+                result = "Invalid factorial input";
+            else
+                result = to_string(
+                    calculateFactorial(job.inputNumber)
+                );
+            break;
+
+        case PRIME_CHECK:
+            result = isPrime(job.inputNumber)
+                         ? "Prime"
+                         : "Not Prime";
+            break;
+
+        case SUMMATION:
+            if (job.inputNumber < 0)
+                result = "Invalid summation input";
+            else
+                result = to_string(
+                    calculateSummation(job.inputNumber)
+                );
+            break;
+
+        case SORTING:
+        {
+            stringstream input(job.inputData);
+
+            vector<int> numbers;
+            int number;
+
+            while (input >> number)
+            {
+                numbers.push_back(number);
+            }
+
+            if (numbers.empty())
+            {
+                result = "Invalid sorting input";
+            }
+            else
+            {
+                vector<int> sorted = sortNumbers(numbers);
+                stringstream output;
+
+                for (size_t i = 0; i < sorted.size(); i++)
+                {
+                    if (i > 0)
+                    {
+                        output << " ";
+                    }
+
+                    output << sorted[i];
+                }
+
+                result = output.str();
+            }
+
+            break;
+        }
+
+        case FIBONACCI:
+            result = generateFibonacci(job.inputNumber);
+
+            if (result == "Invalid input")
+            {
+                result = "Invalid Fibonacci input";
+            }
+            break;
+
+        default:
+            result = "Unknown job type";
+            break;
+    }
+
+    if (result == "Invalid factorial input" ||
+        result == "Invalid summation input" ||
+        result == "Invalid sorting input" ||
+        result == "Invalid Fibonacci input" ||
+        result == "Unknown job type")
+    {
+        job.status = FAILED;
+
+        snprintf(
+            job.result,
+            sizeof(job.result),
+            "%s",
+            result.c_str()
+        );
+
+        return false;
+    }
+
+    snprintf(
+        job.result,
+        sizeof(job.result),
+        "%s",
+        result.c_str()
+    );
+
+    job.status = COMPLETED;
+
+    cout << "Worker " << workerId
+         << " completed Job ID: " << job.jobId
+         << " | Result: " << job.result << endl;
+
+    return true;
+}
+
+// ==================================
+// RUN WORKER
+// ==================================
+void runWorker(
+    int workerId,
+    SharedMemoryData *sharedData,
+    int semid
+)
+{
+    shutdownRequested = 0;
+
+    // Ignore SIGINT (Ctrl+C) so only the server's SIGTERM stops workers
+    struct sigaction ignoreAction{};
+
+    ignoreAction.sa_handler = SIG_IGN;
+    sigemptyset(&ignoreAction.sa_mask);
+    ignoreAction.sa_flags = 0;
+
+    if (sigaction(SIGINT, &ignoreAction, nullptr) == -1)
     {
         cerr << "Worker " << workerId
              << ": Failed to ignore SIGINT." << endl;
-        sigprocmask(SIG_SETMASK, &oldSet, nullptr);
         return;
     }
 
     // Handle SIGTERM
-    struct sigaction termAction;
+    struct sigaction termAction{};
 
-    termAction.sa_handler = handleWorkerSignal;
+    termAction.sa_handler = handleShutdownSignal;
     sigemptyset(&termAction.sa_mask);
     termAction.sa_flags = 0;
 
@@ -60,87 +363,127 @@ void runWorker(int workerId, int queueId)
     {
         cerr << "Worker " << workerId
              << ": Failed to configure SIGTERM." << endl;
-
-        sigprocmask(SIG_SETMASK, &oldSet, nullptr);
-        return;
-    }
-    // Restore original signal mask
-    if (sigprocmask(SIG_SETMASK, &oldSet, nullptr) == -1)
-    {
-        cerr << "Worker " << workerId << ": Failed to restore signal mask." << endl;
         return;
     }
 
     cout << "Worker " << workerId
          << " started. PID: " << getpid() << endl;
 
-    // Receive jobs from message queue
-    while (!workerShutdownRequested)
+    // Connect to Message Queue
+    int queueId = connectToWorkerQueue();
+
+    if (queueId == -1)
     {
-        JobMessage message{};
-
-        ssize_t received = msgrcv(
-            queueId,
-            &message,
-            sizeof(Job),
-            -3,
-            IPC_NOWAIT);
-
-        if (received == -1)
-        {
-            if (errno == ENOMSG)
-            {
-                usleep(100000);
-                continue;
-            }
-
-            if (errno == EINTR)
-            {
-                continue;
-            }
-
-            perror("Worker failed to receive job");
-            break;
-        }
-
-        cout << "Worker " << workerId
-             << " received Job ID: "
-             << message.job.jobId << endl;
-
-        // Mark job as running
-        message.job.status = RUNNING;
-        message.job.workerPid = getpid();
-
-        cout << "Worker " << workerId
-             << " is executing Job ID: "
-             << message.job.jobId << endl;
-
-        // Execute the job
-        bool success = executeJob(
-            message.job,
-            message.job.result);
-
-        // Update job status
-        if (success)
-        {
-            message.job.status = COMPLETED;
-
-            cout << "Job " << message.job.jobId
-                 << " completed successfully." << endl;
-        }
-        else
-        {
-            message.job.status = FAILED;
-
-            cout << "Job " << message.job.jobId
-                 << " failed." << endl;
-        }
-
-        // Display result
-        cout << "Result: "
-             << message.job.result << endl;
+        cerr << "Worker " << workerId
+             << " could not connect to queue." << endl;
+        return;
     }
 
     cout << "Worker " << workerId
-         << " shutting down. PID: " << getpid() << endl;
+         << " connected to Message Queue." << endl;
+
+    // Register Worker Information
+    if (workerId < 1 || workerId > MAX_WORKERS)
+    {
+        cerr << "Invalid Worker ID." << endl;
+        return;
+    }
+
+    int index = workerId - 1;
+
+    if (lockSharedMemory(semid))
+    {
+        sharedData->workers[index].workerId = workerId;
+        sharedData->workers[index].pid = getpid();
+        sharedData->workers[index].status = WORKER_IDLE;
+        sharedData->workers[index].currentJobId = 0;
+
+        unlockSharedMemory(semid);
+    }
+    else
+    {
+        cerr << "Worker " << workerId
+             << " could not register in Shared Memory." << endl;
+        return;
+    }
+
+    // Main Worker Loop
+    while (!shutdownRequested)
+    {
+        Job job{};
+
+        if (receiveJob(queueId, job))
+        {
+            displayWorkerJob(job);
+
+            job.status = RUNNING;
+            job.workerPid = getpid();
+
+            // Lock Shared Memory
+            if (!lockSharedMemory(semid))
+            {
+                cerr << "Worker " << workerId
+                     << " could not lock Shared Memory." << endl;
+                continue;
+            }
+
+            // Add Job to Shared Memory
+            bool added = addJobToSharedMemory(sharedData, job);
+
+            // Update Worker Status to BUSY
+            if (added)
+            {
+                sharedData->workers[index].status = WORKER_BUSY;
+                sharedData->workers[index].currentJobId = job.jobId;
+            }
+
+            unlockSharedMemory(semid);
+
+            if (!added)
+            {
+                cerr << "Worker " << workerId
+                     << " could not add Job to Shared Memory." << endl;
+                continue;
+            }
+
+            // Execute Job
+            executeJob(job, workerId);
+
+            // Lock Shared Memory Again
+            if (!lockSharedMemory(semid))
+            {
+                cerr << "Worker " << workerId
+                     << " could not lock Shared Memory for update."
+                     << endl;
+                continue;
+            }
+
+            // Save Final Job Result
+            updateJobInSharedMemory(sharedData, job);
+
+            // Update Completed Jobs Count
+            if (job.status == COMPLETED)
+            {
+                sharedData->workers[index].completedJobs++;
+            }
+
+            // Worker Becomes IDLE
+            sharedData->workers[index].status = WORKER_IDLE;
+            sharedData->workers[index].currentJobId = 0;
+
+            unlockSharedMemory(semid);
+        }
+        else if (errno == ENOMSG)
+        {
+            usleep(10000);
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    // Worker Shutdown
+    cout << "Worker " << workerId
+         << " shutting down." << endl;
 }
