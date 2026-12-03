@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IPC Job Queue Server</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
+
 <body>
 
     <div class="sidebar">
@@ -13,8 +15,8 @@
 
         <nav>
             <a class="active" href="#">Dashboard</a>
-            <a href="#">Submit Job</a>
-            <a href="#">Job Queue</a>
+            <a href="#submit">Submit Job</a>
+            <a href="#queue">Job Queue</a>
             <a href="#">Workers</a>
             <a href="#">Results</a>
             <a href="#">Activity Logs</a>
@@ -28,7 +30,6 @@
                 <h1>Dashboard</h1>
                 <p>IPC Job Queue Management System</p>
             </div>
-
             <span class="status">● System Online</span>
         </header>
 
@@ -36,77 +37,70 @@
 
             <div class="card">
                 <p>Total Jobs</p>
-                <h2 id="totalJobs">120</h2>
+                <h2 id="totalJobs">0</h2>
             </div>
 
             <div class="card">
                 <p>Completed Jobs</p>
-                <h2 id="completedJobs">85</h2>
+                <h2 id="completedJobs">0</h2>
             </div>
 
             <div class="card">
                 <p>Pending Jobs</p>
-                <h2 id="pendingJobs">25</h2>
+                <h2 id="pendingJobs">0</h2>
             </div>
 
             <div class="card">
                 <p>Active Workers</p>
-                <h2 id="activeWorkers">4</h2>
+                <h2 id="activeWorkers">0</h2>
             </div>
 
         </section>
 
-        <section class="panel">
+        <section class="panel" id="submit">
+
             <h2>Submit New Job</h2>
 
-            <form id="jobForm">
+            <div class="form-group">
+                <label for="jobName">Job Name</label>
+                <input type="text" id="jobName"
+                    placeholder="Enter job name">
+            </div>
 
-                <div class="form-group">
-                    <label for="jobType">Job Type</label>
+            <div class="form-group">
+                <label for="jobType">Job Type</label>
+                <select id="jobType">
+                    <option value="1">Factorial</option>
+                    <option value="2">Prime Check</option>
+                    <option value="3">Summation</option>
+                    <option value="4">Sorting</option>
+                    <option value="5">Fibonacci</option>
+                </select>
+            </div>
 
-                    <select id="jobType" name="jobType" required>
-                        <option value="">Select Job Type</option>
-                        <option value="1">Factorial</option>
-                        <option value="2">Prime Check</option>
-                        <option value="3">Summation</option>
-                        <option value="4">Sorting</option>
-                        <option value="5">Fibonacci</option>
-                    </select>
-                </div>
+            <div class="form-group">
+                <label for="jobValue">Job Value</label>
+                <input type="number" id="jobValue"
+                    placeholder="Enter a number" min="1">
+            </div>
 
-                <div class="form-group">
-                    <label for="priority">Priority</label>
+            <div class="form-group">
+                <label for="priority">Priority</label>
+                <select id="priority">
+                    <option value="High">High</option>
+                    <option value="Normal" selected>Normal</option>
+                    <option value="Low">Low</option>
+                </select>
+            </div>
 
-                    <select id="priority" name="priority" required>
-                        <option value="">Select Priority</option>
-                        <option value="1">High</option>
-                        <option value="2">Medium</option>
-                        <option value="3">Low</option>
-                    </select>
-                </div>
+            <button id="submitJob" type="button">
+                Submit Job
+            </button>
 
-                <div class="form-group">
-                    <label for="jobInput">Job Input</label>
-
-                    <input
-                        type="text"
-                        id="jobInput"
-                        name="jobInput"
-                        placeholder="Enter a number or list of numbers"
-                        required
-                    >
-                </div>
-
-                <button type="submit" id="submitButton">
-                    Submit Job
-                </button>
-
-            </form>
-
-            <div id="responseMessage" class="response-message"></div>
         </section>
 
-        <section class="panel">
+        <section class="panel" id="queue">
+
             <h2>Job Queue</h2>
 
             <table>
@@ -120,26 +114,14 @@
                 </thead>
 
                 <tbody id="jobTable">
-                    <tr>
-                        <td>J001</td>
-                        <td>Calculate Factorial</td>
-                        <td>High</td>
-                        <td>Pending</td>
-                    </tr>
-
-                    <tr>
-                        <td>J002</td>
-                        <td>Prime Number Check</td>
-                        <td>Normal</td>
-                        <td>Running</td>
-                    </tr>
                 </tbody>
             </table>
+
         </section>
 
     </main>
 
-    <script src="script.js"></script>
+    <script src="js/app.js"></script>
 
 </body>
 </html>
