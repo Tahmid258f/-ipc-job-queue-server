@@ -1,26 +1,62 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>IPC Job Queue Server</title>
-
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="css/style.css">
 </head>
-
 <body>
 
-    <div class="container">
+    <div class="sidebar">
+        <h2>IPC SERVER</h2>
 
-        <header class="header">
-            <h1>IPC Job Queue Server</h1>
-            <p>Submit and manage your computational jobs</p>
+        <nav>
+            <a class="active" href="#">Dashboard</a>
+            <a href="#">Submit Job</a>
+            <a href="#">Job Queue</a>
+            <a href="#">Workers</a>
+            <a href="#">Results</a>
+            <a href="#">Activity Logs</a>
+        </nav>
+    </div>
+
+    <main class="main-content">
+
+        <header>
+            <div>
+                <h1>Dashboard</h1>
+                <p>IPC Job Queue Management System</p>
+            </div>
+
+            <span class="status">● System Online</span>
         </header>
 
-        <main class="submission-section">
+        <section class="stats">
 
+            <div class="card">
+                <p>Total Jobs</p>
+                <h2 id="totalJobs">120</h2>
+            </div>
+
+            <div class="card">
+                <p>Completed Jobs</p>
+                <h2 id="completedJobs">85</h2>
+            </div>
+
+            <div class="card">
+                <p>Pending Jobs</p>
+                <h2 id="pendingJobs">25</h2>
+            </div>
+
+            <div class="card">
+                <p>Active Workers</p>
+                <h2 id="activeWorkers">4</h2>
+            </div>
+
+        </section>
+
+        <section class="panel">
             <h2>Submit New Job</h2>
 
             <form id="jobForm">
@@ -68,13 +104,42 @@
             </form>
 
             <div id="responseMessage" class="response-message"></div>
+        </section>
 
-        </main>
+        <section class="panel">
+            <h2>Job Queue</h2>
 
-    </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Job Name</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="jobTable">
+                    <tr>
+                        <td>J001</td>
+                        <td>Calculate Factorial</td>
+                        <td>High</td>
+                        <td>Pending</td>
+                    </tr>
+
+                    <tr>
+                        <td>J002</td>
+                        <td>Prime Number Check</td>
+                        <td>Normal</td>
+                        <td>Running</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+    </main>
 
     <script src="script.js"></script>
 
 </body>
-
 </html>
