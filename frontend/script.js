@@ -4,6 +4,7 @@ const jobType = document.getElementById("jobType");
 const priority = document.getElementById("priority");
 const jobInput = document.getElementById("jobInput");
 const responseMessage = document.getElementById("responseMessage");
+const submitButton = document.getElementById("submitButton");
 
 // Change input placeholder according to job type
 jobType.addEventListener("change", function () {
@@ -77,7 +78,10 @@ jobForm.addEventListener("submit", function (event) {
 
     responseMessage.textContent = "Submitting job...";
 
-    fetch("http://127.0.0.1:8080/api/jobs", {
+    submitButton.disabled = true;
+    submitButton.textContent = "Submitting...";
+
+        fetch("http://127.0.0.1:8080/api/jobs", {
         method: "POST",
         headers: {
             "Content-Type": "application/x-www-form-urlencoded"
@@ -96,8 +100,13 @@ jobForm.addEventListener("submit", function (event) {
             }
 
             responseMessage.textContent = message;
+            jobInput.value = "";
         })
         .catch(error => {
             responseMessage.textContent = "Error: " + error.message;
+        })
+        .finally(() => {
+            submitButton.disabled = false;
+            submitButton.textContent = "Submit Job";
         });
 });
