@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>IPC Job Queue Server</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <header class="header">
+            <h1>IPC Job Queue Server</h1>
+            <p>Submit and manage your computational jobs</p>
+        </header>
+
+        <main class="submission-section">
+
+            <h2>Submit New Job</h2>
+
+            <form id="jobForm">
+
+                <div class="form-group">
+                    <label for="jobType">Job Type</label>
+
+                    <select id="jobType" name="jobType" required>
+                        <option value="">Select Job Type</option>
+                        <option value="1">Factorial</option>
+                        <option value="2">Prime Check</option>
+                        <option value="3">Summation</option>
+                        <option value="4">Sorting</option>
+                        <option value="5">Fibonacci</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="priority">Priority</label>
+
+                    <select id="priority" name="priority" required>
+                        <option value="">Select Priority</option>
+                        <option value="1">High</option>
+                        <option value="2">Medium</option>
+                        <option value="3">Low</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="jobInput">Job Input</label>
+
+                    <input
+                        type="text"
+                        id="jobInput"
+                        name="jobInput"
+                        placeholder="Enter a number or list of numbers"
+                        required
+                    >
+                </div>
+
+                <button type="submit" id="submitButton">
+                    Submit Job
+                </button>
+
+            </form>
+
+            <div id="responseMessage" class="response-message"></div>
+
+        </main>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>

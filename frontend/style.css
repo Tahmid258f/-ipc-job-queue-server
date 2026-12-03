@@ -1,0 +1,124 @@
+/* Basic Reset */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* Page Background */
+body {
+    font-family: Arial, sans-serif;
+    background: #0b1020;
+    color: #ffffff;
+    min-height: 100vh;
+}
+
+/* Main Container */
+.container {
+    width: 90%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 0;
+}
+
+/* Header */
+.header {
+    margin-bottom: 35px;
+}
+
+.header h1 {
+    font-size: 30px;
+    color: #a78bfa;
+    margin-bottom: 10px;
+}
+
+.header p {
+    color: #9ca3af;
+    font-size: 15px;
+}
+
+/* Submission Section */
+.submission-section {
+    background: #151c30;
+    border: 1px solid #29334d;
+    border-radius: 14px;
+    padding: 30px;
+    max-width: 650px;
+}
+
+.submission-section h2 {
+    font-size: 22px;
+    margin-bottom: 25px;
+    color: #e9e7ff;
+}
+
+/* Form Groups */
+.form-group {
+    margin-bottom: 22px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 9px;
+    font-size: 14px;
+    color: #cbd5e1;
+}
+
+/* Input and Select */
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 13px;
+    background: #0b1020;
+    color: #ffffff;
+    border: 1px solid #374151;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    border-color: #8b5cf6;
+}
+
+/* Submit Button */
+#submitButton {
+    width: 100%;
+    padding: 14px;
+    background: #7c3aed;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+#submitButton:hover {
+    background: #6d28d9;
+}
+
+/* Response Message */
+.response-message {
+    margin-top: 20px;
+    font-size: 14px;
+    color: #a78bfa;
+}
+
+/* Responsive Design */
+@media (max-width: 600px) {
+    .container {
+        width: 92%;
+        padding: 25px 0;
+    }
+
+    .header h1 {
+        font-size: 24px;
+    }
+
+    .submission-section {
+        padding: 20px;
+    }
+}
