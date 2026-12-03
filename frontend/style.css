@@ -1,11 +1,18 @@
-/* Basic Reset */
+
+/* ==========================================
+   BASIC RESET
+========================================== */
+
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
-/* Page Background */
+/* ==========================================
+   PAGE BACKGROUND
+========================================== */
+
 body {
     font-family: Arial, sans-serif;
     background: #0b1020;
@@ -13,31 +20,86 @@ body {
     min-height: 100vh;
 }
 
-/* Main Container */
-.container {
-    width: 90%;
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 40px 0;
+/* ==========================================
+   HEADER
+========================================== */
+
+header {
+    background: #151c30;
+    border-bottom: 1px solid #29334d;
+    padding: 25px 5%;
+    margin-bottom: 30px;
 }
 
-/* Header */
-.header {
-    margin-bottom: 35px;
-}
-
-.header h1 {
+header h1 {
     font-size: 30px;
     color: #a78bfa;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
-.header p {
+header p {
     color: #9ca3af;
     font-size: 15px;
 }
 
-/* Submission Section */
+/* ==========================================
+   MAIN CONTAINER
+========================================== */
+
+main {
+    width: 90%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-bottom: 40px;
+}
+
+section {
+    margin-bottom: 30px;
+}
+
+/* ==========================================
+   DASHBOARD SUMMARY
+========================================== */
+
+#dashboard-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+#dashboard-summary > div {
+    background: #151c30;
+    border: 1px solid #29334d;
+    border-radius: 12px;
+    padding: 25px;
+}
+
+#dashboard-summary h3 {
+    color: #9ca3af;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+#dashboard-summary p {
+    color: #a78bfa;
+    font-size: 30px;
+    font-weight: bold;
+}
+
+/* ==========================================
+   SECTION HEADINGS
+========================================== */
+
+section h2 {
+    color: #e9e7ff;
+    font-size: 22px;
+    margin-bottom: 20px;
+}
+
+/* ==========================================
+   JOB SUBMISSION
+========================================== */
+
 .submission-section {
     background: #151c30;
     border: 1px solid #29334d;
@@ -46,27 +108,14 @@ body {
     max-width: 650px;
 }
 
-.submission-section h2 {
-    font-size: 22px;
-    margin-bottom: 25px;
-    color: #e9e7ff;
+#jobForm {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
 }
 
-/* Form Groups */
-.form-group {
-    margin-bottom: 22px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 9px;
-    font-size: 14px;
-    color: #cbd5e1;
-}
-
-/* Input and Select */
-.form-group input,
-.form-group select {
+#jobForm select,
+#jobForm input {
     width: 100%;
     padding: 13px;
     background: #0b1020;
@@ -77,12 +126,11 @@ body {
     outline: none;
 }
 
-.form-group input:focus,
-.form-group select:focus {
+#jobForm select:focus,
+#jobForm input:focus {
     border-color: #8b5cf6;
 }
 
-/* Submit Button */
 #submitButton {
     width: 100%;
     padding: 14px;
@@ -100,22 +148,103 @@ body {
     background: #6d28d9;
 }
 
-/* Response Message */
 .response-message {
     margin-top: 20px;
     font-size: 14px;
     color: #a78bfa;
 }
 
-/* Responsive Design */
-@media (max-width: 600px) {
-    .container {
-        width: 92%;
-        padding: 25px 0;
+/* ==========================================
+   WORKER STATUS
+========================================== */
+
+#worker-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.worker-card {
+    background: #151c30;
+    border: 1px solid #29334d;
+    border-radius: 12px;
+    padding: 22px;
+    transition: 0.3s;
+}
+
+.worker-card:hover {
+    border-color: #8b5cf6;
+    transform: translateY(-3px);
+}
+
+.worker-card h3 {
+    color: #a78bfa;
+    font-size: 19px;
+    margin-bottom: 18px;
+}
+
+.worker-card p {
+    color: #cbd5e1;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+/* ==========================================
+   EXECUTION RESULTS TABLE
+========================================== */
+
+#execution-results {
+    background: #151c30;
+    border: 1px solid #29334d;
+    border-radius: 14px;
+    padding: 25px;
+    overflow-x: auto;
+}
+
+#execution-results table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 600px;
+}
+
+#execution-results th,
+#execution-results td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid #29334d;
+    font-size: 14px;
+}
+
+#execution-results th {
+    color: #a78bfa;
+    background: #1c2540;
+}
+
+#execution-results td {
+    color: #cbd5e1;
+}
+
+#execution-results tr:hover {
+    background: #1c2540;
+}
+
+/* ==========================================
+   RESPONSIVE DESIGN
+========================================== */
+
+@media (max-width: 768px) {
+
+    #dashboard-summary,
+    #worker-list {
+        grid-template-columns: 1fr;
     }
 
-    .header h1 {
+    header h1 {
         font-size: 24px;
+    }
+
+    main {
+        width: 92%;
     }
 
     .submission-section {
