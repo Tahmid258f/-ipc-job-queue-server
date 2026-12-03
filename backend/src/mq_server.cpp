@@ -1,5 +1,6 @@
 #include <iostream>
 #include <algorithm>
+#include <vector>
 #include <sys/ipc.h>
 #include <sys/msg.h>
 #include "../include/job.h"
@@ -8,33 +9,30 @@ using namespace std;
 
 void monitorQueue(int queueId)
 {
-    struct msqid_ds queueInfo;
+    struct msqid_ds info;
 
-    if (msgctl(queueId, IPC_STAT, &queueInfo) == -1)
+    if (msgctl(queueId, IPC_STAT, &info) == -1)
     {
         perror("Queue Monitoring Failed");
         return;
     }
 
     cout << "\n===== Queue Monitoring =====" << endl;
-    cout << "Pending Jobs: " << queueInfo.msg_qnum << endl;
-    cout << "Current Queue Bytes: " << queueInfo.msg_cbytes << endl;
-    cout << "Maximum Queue Bytes: " << queueInfo.msg_qbytes << endl;
+    cout << "Pending Jobs: " << info.msg_qnum << endl;
+    cout << "Current Queue Bytes: " << info.msg_cbytes << endl;
+    cout << "Maximum Queue Bytes: " << info.msg_qbytes << endl;
 }
 
 int main()
 {
     key_t key = 1234;
-
-    int queueId = msgget(key, IPC_CREAT | 0666);
+    int queueId = msgget(key, 0666);
 
     if (queueId == -1)
     {
-        perror("Message Queue Creation Failed");
+        perror("Message Queue Access Failed");
         return 1;
     }
-
-    cout << "Message Queue Created Successfully!" << endl;
 
     int choice;
 
@@ -46,21 +44,38 @@ int main()
     if (!(cin >> choice) || (choice != 1 && choice != 2))
     {
         cout << "Invalid Scheduling Choice!" << endl;
-        msgctl(queueId, IPC_RMID, nullptr);
         return 1;
     }
 
     monitorQueue(queueId);
 
-    JobMessage jobs[3]{};
+    struct msqid_ds info;
 
-    cout << "\nWaiting for 3 Jobs..." << endl;
-
-    for (int i = 0; i < 3; i++)
+    if (msgctl(queueId, IPC_STAT, &info) == -1)
     {
+        perror("Queue Status Error");
+        return 1;
+    }
+
+    int jobCount = info.msg_qnum;
+
+    if (jobCount == 0)
+    {
+        cout << "\nNo Jobs Available!" << endl;
+        return 0;
+    }
+
+    vector<JobMessage> jobs;
+
+    cout << "\nReceiving " << jobCount << " Jobs..." << endl;
+
+    for (int i = 0; i < jobCount; i++)
+    {
+        JobMessage job{};
+
         int result = msgrcv(
             queueId,
-            &jobs[i],
+            &job,
             sizeof(JobMessage) - sizeof(long),
             1,
             0
@@ -69,20 +84,19 @@ int main()
         if (result == -1)
         {
             perror("Message Receiving Failed");
-            msgctl(queueId, IPC_RMID, nullptr);
             return 1;
         }
 
-        cout << "\nJob " << jobs[i].jobId << " Received!" << endl;
+        jobs.push_back(job);
 
-        monitorQueue(queueId);
+        cout << "Received Job ID: " << job.jobId << endl;
     }
 
     if (choice == 2)
     {
         stable_sort(
-            jobs,
-            jobs + 3,
+            jobs.begin(),
+            jobs.end(),
             [](const JobMessage &a, const JobMessage &b)
             {
                 return a.priority < b.priority;
@@ -98,7 +112,7 @@ int main()
 
     cout << "\n===== Final Scheduling Order =====" << endl;
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < jobs.size(); i++)
     {
         cout << "\nPosition: " << i + 1 << endl;
         cout << "Job ID: " << jobs[i].jobId << endl;
@@ -106,13 +120,11 @@ int main()
         cout << "Priority: " << jobs[i].priority << endl;
     }
 
-    if (msgctl(queueId, IPC_RMID, nullptr) == -1)
-    {
-        perror("Queue Removal Failed");
-        return 1;
-    }
+    cout << "\nScheduling Completed!" << endl;
 
-    cout << "\nMessage Queue Removed Successfully!" << endl;
+    monitorQueue(queueId);
+
+    cout << "\nMessage Queue Preserved Successfully!" << endl;
 
     return 0;
 }

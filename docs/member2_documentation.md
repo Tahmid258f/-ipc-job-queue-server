@@ -51,3 +51,35 @@ Status: Passed
 
 ## 7. Conclusion
 The Message Queue Server successfully receives job requests, monitors the queue, and arranges jobs using FIFO and Priority Scheduling.
+Final Testing Results
+
+1. FIFO Scheduling:
+   Jobs were executed in their submission order.
+   Test Result: PASS
+
+2. Priority Scheduling:
+   Jobs were arranged according to priority.
+   High Priority = 1
+   Normal Priority = 2
+   Low Priority = 3
+   Test Result: PASS
+
+3. Queue Monitoring:
+   Pending jobs and queue memory usage were monitored
+   using msgctl(IPC_STAT).
+   Test Result: PASS
+
+4. API Integration:
+   Crow API successfully submitted jobs to
+   System V Message Queue.
+   Test Result: PASS
+
+5. Queue Preservation:
+   Message Queue remained available after scheduling.
+   Test Result: PASS
+
+Conclusion:
+The Member 2 module successfully implements
+System V Message Queue, job submission,
+FIFO scheduling, Priority scheduling,
+and queue monitoring.

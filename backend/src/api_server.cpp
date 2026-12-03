@@ -76,7 +76,22 @@ cors.global()
 
         return crow::response(200, response);
     });
+CROW_ROUTE(app, "/api/queue-stats")
+([queueId]()
+{
+    struct msqid_ds info;
 
+    if (msgctl(queueId, IPC_STAT, &info) == -1)
+        return crow::response(500, "Queue monitoring failed");
+
+    crow::json::wvalue response;
+
+    response["pendingJobs"] = info.msg_qnum;
+    response["currentBytes"] = info.__msg_cbytes;
+    response["maxBytes"] = info.msg_qbytes;
+
+    return crow::response(200, response);
+});
     app.port(18080).multithreaded().run();
 
     return 0;

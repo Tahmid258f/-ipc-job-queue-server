@@ -77,3 +77,23 @@ document.getElementById("submitJob").addEventListener("click", async function ()
     }
 
 });
+async function updateQueueStats() {
+    try {
+        const response = await fetch("http://localhost:18080/api/queue-stats");
+
+        if (!response.ok) {
+            throw new Error("Failed to load queue stats");
+        }
+
+        const stats = await response.json();
+
+        document.getElementById("pendingJobs").textContent =
+            stats.pendingJobs;
+
+    } catch (error) {
+        console.log("Queue Stats Error:", error);
+    }
+}
+
+updateQueueStats();
+setInterval(updateQueueStats, 3000);
