@@ -1,0 +1,73 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPC Job Queue Server - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>IPC Job Queue Server</h1>
+        <p>Worker Monitoring Dashboard</p>
+    </header>
+
+    <main>
+
+        <!-- Dashboard Summary -->
+        <section id="dashboard-summary">
+            <h2>Dashboard Overview</h2>
+
+            <div>
+                <h3>Total Workers</h3>
+                <p id="total-workers">3</p>
+            </div>
+
+            <div>
+                <h3>Running Jobs</h3>
+                <p id="running-jobs">0</p>
+            </div>
+
+            <div>
+                <h3>Completed Jobs</h3>
+                <p id="completed-jobs">0</p>
+            </div>
+        </section>
+
+        <!-- Worker Status -->
+        <section id="worker-status">
+            <h2>Worker Status</h2>
+
+            <div id="worker-list">
+                <!-- Worker information will appear here -->
+            </div>
+        </section>
+
+        <!-- Execution Results -->
+        <section id="execution-results">
+            <h2>Execution Results</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Job Type</th>
+                        <th>Worker PID</th>
+                        <th>Result</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="job-results">
+                    <!-- Job results will appear here -->
+                </tbody>
+            </table>
+        </section>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

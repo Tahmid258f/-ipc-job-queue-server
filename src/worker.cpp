@@ -1,7 +1,7 @@
+
 #include <iostream>
 #include <unistd.h>
-#include "worker.hpp"
-#include "job.hpp"
+#include <csignal>
 #include <cstdint>
 #include <vector>
 #include <algorithm>
@@ -9,13 +9,20 @@
 #include <sstream>
 #include <sys/ipc.h>
 #include <sys/msg.h>
-#include "ipc_config.hpp"
-#include "shared_memory.hpp"
-#include "semaphore.hpp"
 #include <cerrno>
 #include <cstdio>
 
+#include "worker.hpp"
+#include "job.hpp"
+#include "ipc_config.hpp"
+#include "shared_memory.hpp"
+#include "semaphore.hpp"
+
+using namespace std;
+
 volatile sig_atomic_t shutdownRequested = 0;
+
+// Signal Handler
 void handleShutdownSignal(int signal)
 {
     if (signal == SIGTERM)
@@ -24,8 +31,9 @@ void handleShutdownSignal(int signal)
     }
 }
 
-using namespace std;
-
+// ==================================
+// FACTORIAL
+// ==================================
 uint64_t calculateFactorial(int number)
 {
     if (number < 0 || number > 20)
@@ -43,6 +51,9 @@ uint64_t calculateFactorial(int number)
     return result;
 }
 
+// ==================================
+// PRIME CHECK
+// ==================================
 bool isPrime(int number)
 {
     if (number <= 1)
@@ -61,6 +72,9 @@ bool isPrime(int number)
     return true;
 }
 
+// ==================================
+// SUMMATION
+// ==================================
 uint64_t calculateSummation(int number)
 {
     if (number < 0)
@@ -77,6 +91,10 @@ uint64_t calculateSummation(int number)
 
     return result;
 }
+
+// ==================================
+// SORTING
+// ==================================
 vector<int> sortNumbers(const vector<int> &numbers)
 {
     vector<int> sortedNumbers = numbers;
@@ -85,6 +103,10 @@ vector<int> sortNumbers(const vector<int> &numbers)
 
     return sortedNumbers;
 }
+
+// ==================================
+// FIBONACCI
+// ==================================
 string generateFibonacci(int terms)
 {
     if (terms < 0 || terms > 90)
@@ -113,6 +135,10 @@ string generateFibonacci(int terms)
 
     return output.str();
 }
+
+// ==================================
+// CONNECT TO MESSAGE QUEUE
+// ==================================
 int connectToWorkerQueue()
 {
     key_t key = ftok(IPC_KEY_PATH, IPC_PROJECT_ID);
@@ -133,6 +159,10 @@ int connectToWorkerQueue()
 
     return queueId;
 }
+
+// ==================================
+// RECEIVE JOB
+// ==================================
 bool receiveJob(int queueId, Job &job)
 {
     JobMessage message{};
@@ -148,15 +178,22 @@ bool receiveJob(int queueId, Job &job)
     if (received == -1)
     {
         if (errno == ENOMSG)
+        {
             return false;
+        }
 
         perror("msgrcv failed");
         return false;
     }
 
     job = message.job;
+
     return true;
 }
+
+// ==================================
+// DISPLAY WORKER JOB
+// ==================================
 void displayWorkerJob(const Job &job)
 {
     cout << "Worker received Job ID: "
@@ -168,6 +205,10 @@ void displayWorkerJob(const Job &job)
     cout << "Input Number: "
          << job.inputNumber << endl;
 }
+
+// ==================================
+// EXECUTE JOB
+// ==================================
 bool executeJob(Job &job, int workerId)
 {
     job.status = RUNNING;
@@ -181,31 +222,42 @@ bool executeJob(Job &job, int workerId)
             if (job.inputNumber < 0 || job.inputNumber > 20)
                 result = "Invalid factorial input";
             else
-                result = to_string(calculateFactorial(job.inputNumber));
+                result = to_string(
+                    calculateFactorial(job.inputNumber)
+                );
             break;
 
         case PRIME_CHECK:
-            result = isPrime(job.inputNumber) ? "Prime" : "Not Prime";
+            result = isPrime(job.inputNumber)
+                         ? "Prime"
+                         : "Not Prime";
             break;
 
         case SUMMATION:
             if (job.inputNumber < 0)
                 result = "Invalid summation input";
             else
-                result = to_string(calculateSummation(job.inputNumber));
+                result = to_string(
+                    calculateSummation(job.inputNumber)
+                );
             break;
 
         case SORTING:
         {
             stringstream input(job.inputData);
+
             vector<int> numbers;
             int number;
 
             while (input >> number)
+            {
                 numbers.push_back(number);
+            }
 
             if (numbers.empty())
+            {
                 result = "Invalid sorting input";
+            }
             else
             {
                 vector<int> sorted = sortNumbers(numbers);
@@ -214,13 +266,16 @@ bool executeJob(Job &job, int workerId)
                 for (size_t i = 0; i < sorted.size(); i++)
                 {
                     if (i > 0)
+                    {
                         output << " ";
+                    }
 
                     output << sorted[i];
                 }
 
                 result = output.str();
             }
+
             break;
         }
 
@@ -228,7 +283,9 @@ bool executeJob(Job &job, int workerId)
             result = generateFibonacci(job.inputNumber);
 
             if (result == "Invalid input")
+            {
                 result = "Invalid Fibonacci input";
+            }
             break;
 
         default:
@@ -243,11 +300,24 @@ bool executeJob(Job &job, int workerId)
         result == "Unknown job type")
     {
         job.status = FAILED;
-        snprintf(job.result, sizeof(job.result), "%s", result.c_str());
+
+        snprintf(
+            job.result,
+            sizeof(job.result),
+            "%s",
+            result.c_str()
+        );
+
         return false;
     }
 
-    snprintf(job.result, sizeof(job.result), "%s", result.c_str());
+    snprintf(
+        job.result,
+        sizeof(job.result),
+        "%s",
+        result.c_str()
+    );
+
     job.status = COMPLETED;
 
     cout << "Worker " << workerId
@@ -256,7 +326,15 @@ bool executeJob(Job &job, int workerId)
 
     return true;
 }
-void runWorker(int workerId, SharedMemoryData *sharedData, int semid)
+
+// ==================================
+// RUN WORKER
+// ==================================
+void runWorker(
+    int workerId,
+    SharedMemoryData *sharedData,
+    int semid
+)
 {
     shutdownRequested = 0;
 
@@ -265,6 +343,7 @@ void runWorker(int workerId, SharedMemoryData *sharedData, int semid)
     cout << "Worker " << workerId
          << " started. PID: " << getpid() << endl;
 
+    // Connect to Message Queue
     int queueId = connectToWorkerQueue();
 
     if (queueId == -1)
@@ -277,66 +356,108 @@ void runWorker(int workerId, SharedMemoryData *sharedData, int semid)
     cout << "Worker " << workerId
          << " connected to Message Queue." << endl;
 
- while (!shutdownRequested)
-{
-    Job job{};
-
-    if (receiveJob(queueId, job))
-{
-    displayWorkerJob(job);
-
-    // Update job status to RUNNING
-    job.status = RUNNING;
-    job.workerPid = getpid();
-
-    // Lock Shared Memory
-    if (!lockSharedMemory(semid))
+    // Register Worker Information
+    if (workerId < 1 || workerId > MAX_WORKERS)
     {
-        cerr << "Worker " << workerId
-             << " could not lock Shared Memory." << endl;
-        continue;
+        cerr << "Invalid Worker ID." << endl;
+        return;
     }
 
-    // Add the received job to Shared Memory
-    bool added = addJobToSharedMemory(sharedData, job);
+    int index = workerId - 1;
 
-    // Unlock Shared Memory
-    unlockSharedMemory(semid);
-
-    if (!added)
+    if (lockSharedMemory(semid))
     {
-        cerr << "Worker " << workerId
-             << " could not add Job to Shared Memory." << endl;
-        continue;
-    }
+        sharedData->workers[index].workerId = workerId;
+        sharedData->workers[index].pid = getpid();
+        sharedData->workers[index].status = WORKER_IDLE;
+        sharedData->workers[index].currentJobId = 0;
 
-    // Execute the job
-    executeJob(job, workerId);
-
-    // Lock Shared Memory again
-    if (!lockSharedMemory(semid))
-    {
-        cerr << "Worker " << workerId
-             << " could not lock Shared Memory for update." << endl;
-        continue;
-    }
-
-    // Save final status and result
-    updateJobInSharedMemory(sharedData, job);
-
-    // Unlock Shared Memory
-    unlockSharedMemory(semid);
-}
-    else if (errno == ENOMSG)
-    {
-        usleep(10000);
+        unlockSharedMemory(semid);
     }
     else
     {
-        break;
+        cerr << "Worker " << workerId
+             << " could not register in Shared Memory." << endl;
+        return;
     }
-}
 
+    // Main Worker Loop
+    while (!shutdownRequested)
+    {
+        Job job{};
+
+        if (receiveJob(queueId, job))
+        {
+            displayWorkerJob(job);
+
+            job.status = RUNNING;
+            job.workerPid = getpid();
+
+            // Lock Shared Memory
+            if (!lockSharedMemory(semid))
+            {
+                cerr << "Worker " << workerId
+                     << " could not lock Shared Memory." << endl;
+                continue;
+            }
+
+            // Add Job to Shared Memory
+            bool added = addJobToSharedMemory(sharedData, job);
+
+            // Update Worker Status to BUSY
+            if (added)
+            {
+                sharedData->workers[index].status = WORKER_BUSY;
+                sharedData->workers[index].currentJobId = job.jobId;
+            }
+
+            unlockSharedMemory(semid);
+
+            if (!added)
+            {
+                cerr << "Worker " << workerId
+                     << " could not add Job to Shared Memory." << endl;
+                continue;
+            }
+
+            // Execute Job
+            executeJob(job, workerId);
+
+            // Lock Shared Memory Again
+            if (!lockSharedMemory(semid))
+            {
+                cerr << "Worker " << workerId
+                     << " could not lock Shared Memory for update."
+                     << endl;
+                continue;
+            }
+
+            // Save Final Job Result
+            updateJobInSharedMemory(sharedData, job);
+
+            // Update Completed Jobs Count
+            if (job.status == COMPLETED)
+            {
+                sharedData->workers[index].completedJobs++;
+            }
+
+            // Worker Becomes IDLE
+            sharedData->workers[index].status = WORKER_IDLE;
+            sharedData->workers[index].currentJobId = 0;
+
+            unlockSharedMemory(semid);
+        }
+        else if (errno == ENOMSG)
+        {
+            usleep(10000);
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    // Worker Shutdown
     cout << "Worker " << workerId
          << " shutting down." << endl;
 }

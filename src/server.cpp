@@ -96,6 +96,15 @@ if (sharedData == nullptr)
 
 // Initialize Shared Memory
 sharedData->jobCount = 0;
+// Initialize Worker Information
+for (int i = 0; i < MAX_WORKERS; i++)
+{
+    sharedData->workers[i].workerId = i + 1;
+    sharedData->workers[i].pid = 0;
+    sharedData->workers[i].status = WORKER_IDLE;
+    sharedData->workers[i].currentJobId = 0;
+    sharedData->workers[i].completedJobs = 0;
+}
 
 // Create Semaphore
 int semid = createSemaphore();

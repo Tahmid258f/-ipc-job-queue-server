@@ -1,5 +1,6 @@
 #include <iostream>
-#include<sstream>
+#include <sstream>
+#include <unistd.h>
 
 #include "job_manager.hpp"
 
@@ -10,7 +11,7 @@ int generateJobId()
 {
     static int nextJobId = 1;
 
-    return nextJobId++;
+    return (getpid() * 1000) + nextJobId++;
 }
 
 // Validate job information
