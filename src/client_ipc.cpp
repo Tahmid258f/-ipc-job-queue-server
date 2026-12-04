@@ -2,6 +2,7 @@
 #include <sys/ipc.h>
 #include <sys/msg.h>
 #include <cerrno>
+#include <unistd.h>
 
 #include "client_ipc.hpp"
 #include "ipc_config.hpp"
@@ -55,4 +56,36 @@ bool submitJob(int queueId, const Job &job)
     cout << "Job submitted successfully!" << endl;
 
     return true;
+}
+
+int getResultQueue()
+{
+    key_t key = ftok(IPC_KEY_PATH, RESULT_PROJECT_ID);
+
+    if (key == -1)
+        return -1;
+
+    return msgget(key, IPC_PERMISSIONS);
+}
+
+bool receiveResult(int resultQueueId, int clientId, Job &job, int waitSeconds)
+{
+    JobMessage message{};
+
+    for (int i = 0; i <= waitSeconds * 10; i++)
+    {
+        if (msgrcv(resultQueueId, &message, sizeof(Job), clientId, IPC_NOWAIT) != -1)
+        {
+            job = message.job;
+            return true;
+        }
+
+        if (errno != ENOMSG)
+            return false;
+
+        if (i < waitSeconds * 10)
+            usleep(100000);
+    }
+
+    return false;
 }

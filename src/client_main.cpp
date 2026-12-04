@@ -6,6 +6,33 @@
 #include "client_ipc.hpp"
 using namespace std;
 
+void saveResult(vector<Job> &jobHistory, const Job &result)
+{
+    for (Job &job : jobHistory)
+    {
+        if (job.jobId == result.jobId)
+        {
+            job = result;
+            return;
+        }
+    }
+}
+
+void collectResults(vector<Job> &jobHistory, int clientId)
+{
+    int resultQueueId = getResultQueue();
+
+    if (resultQueueId == -1)
+        return;
+
+    Job result{};
+
+    while (receiveResult(resultQueueId, clientId, result, 0))
+    {
+        saveResult(jobHistory, result);
+    }
+}
+
 int main()
 {
     int clientId = getpid();
@@ -62,6 +89,36 @@ int main()
               if (submitJob(queueId, job))
               {
                    jobHistory.push_back(job);
+
+                   cout << "Waiting for result..." << endl;
+
+                   int resultQueueId = getResultQueue();
+                   Job result{};
+                   bool gotResult = false;
+
+                   while (resultQueueId != -1 &&
+                          receiveResult(resultQueueId, clientId, result, 5))
+                   {
+                        saveResult(jobHistory, result);
+
+                        if (result.jobId == job.jobId)
+                        {
+                             gotResult = true;
+                             break;
+                        }
+                   }
+
+                   if (gotResult)
+                   {
+                        if (result.status == COMPLETED)
+                             cout << "Result: " << result.result << endl;
+                        else
+                             cout << "Job failed: " << result.result << endl;
+                   }
+                   else
+                   {
+                        cout << "Result not ready yet. Check Job History later." << endl;
+                   }
               }
               else
               {
@@ -73,6 +130,8 @@ int main()
         else if (choice == 2)
         {
                   cout << "\n========== JOB HISTORY ==========" << endl;
+
+                  collectResults(jobHistory, clientId);
 
                   if (jobHistory.empty())
                   {

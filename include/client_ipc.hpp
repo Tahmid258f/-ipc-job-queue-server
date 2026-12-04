@@ -9,4 +9,7 @@ int connectToMessageQueue();
 // Submit job to server
 bool submitJob(int queueId, const Job &job);
 
+int getResultQueue();
+bool receiveResult(int resultQueueId, int clientId, Job &job, int waitSeconds);
+
 #endif
