@@ -46,56 +46,157 @@ function showSummaryOffline() {
 // DISPLAY WORKER STATUS
 // ==================================
 
+function makeElement(tag, className) {
+    const element = document.createElement(tag);
+    element.className = className;
+    return element;
+}
+
+function setText(element, text) {
+    if (element.textContent !== String(text)) {
+        element.textContent = text;
+    }
+}
+
+function createWorkerTile(workerId) {
+    const tile = makeElement("article", "worker-tile");
+    tile.id = "worker-" + workerId;
+
+    const top = makeElement("div", "worker-top");
+    const name = makeElement("h3", "worker-name");
+    name.textContent = "Worker " + workerId;
+    const badge = makeElement("span", "badge");
+    top.appendChild(name);
+    top.appendChild(badge);
+
+    const pid = makeElement("p", "worker-pid mono");
+    const job = makeElement("p", "worker-job");
+    const counts = makeElement("p", "worker-counts");
+
+    tile.appendChild(top);
+    tile.appendChild(pid);
+    tile.appendChild(job);
+    tile.appendChild(counts);
+
+    return tile;
+}
+
 function displayWorkers(data) {
     const workerList = document.getElementById("worker-list");
 
-    workerList.innerHTML = "";
-
     data.workers.forEach(worker => {
-        const workerCard = document.createElement("div");
+        let tile = document.getElementById("worker-" + worker.workerId);
 
-        workerCard.className = "worker-card";
+        if (!tile) {
+            tile = createWorkerTile(worker.workerId);
+            workerList.appendChild(tile);
+        }
 
-        const title = document.createElement("h3");
-        title.textContent = "Worker " + worker.workerId;
-        workerCard.appendChild(title);
+        const busy = worker.status === "BUSY";
+        const badge = tile.querySelector(".badge");
 
-        const lines = [
-            "Process ID: " + (worker.pid || "Not Started"),
-            "Status: " + worker.status,
-            "Current Job: " + (worker.currentJobId || "No Active Job"),
-            "Completed Jobs: " + worker.completedJobs
-        ];
+        tile.classList.toggle("is-busy", busy);
+        badge.className = "badge " + (busy ? "badge-busy" : "badge-idle");
+        setText(badge, worker.status);
 
-        lines.forEach(text => {
-            const line = document.createElement("p");
-            line.textContent = text;
-            workerCard.appendChild(line);
-        });
+        setText(tile.querySelector(".worker-pid"),
+            worker.pid ? "PID " + worker.pid : "Not started");
 
-        workerList.appendChild(workerCard);
+        setText(tile.querySelector(".worker-job"),
+            busy && worker.currentJobId ? "Running job " + worker.currentJobId : "Waiting for a job");
+
+        setText(tile.querySelector(".worker-counts"),
+            worker.completedJobs + " done · " + worker.failedJobs + " failed");
     });
 }
 
 // ==================================
-// DISPLAY JOB RESULTS
+// DISPLAY JOBS
 // ==================================
+
+const priorityNames = { 1: "High", 2: "Normal", 3: "Low" };
+
+function createJobRow(jobId) {
+    const row = document.createElement("tr");
+    row.id = "job-" + jobId;
+
+    const idCell = makeElement("td", "mono");
+    idCell.textContent = jobId;
+    row.appendChild(idCell);
+
+    row.appendChild(makeElement("td", ""));
+
+    const priorityCell = makeElement("td", "");
+    priorityCell.appendChild(makeElement("span", "priority"));
+    row.appendChild(priorityCell);
+
+    row.appendChild(makeElement("td", "mono"));
+
+    const statusCell = makeElement("td", "");
+    statusCell.appendChild(makeElement("span", "badge"));
+    row.appendChild(statusCell);
+
+    const resultCell = makeElement("td", "result-cell");
+    const resultButton = makeElement("button", "result-text mono");
+    resultButton.type = "button";
+    resultButton.setAttribute("aria-expanded", "false");
+    resultButton.addEventListener("click", function () {
+        const open = resultButton.getAttribute("aria-expanded") === "true";
+        resultButton.setAttribute("aria-expanded", open ? "false" : "true");
+    });
+    resultCell.appendChild(resultButton);
+    row.appendChild(resultCell);
+
+    return row;
+}
 
 function displayJobResults(data) {
     const jobResults = document.getElementById("job-results");
+    const emptyRow = jobResults.querySelector(".empty-row");
+    const keep = {};
 
-    jobResults.innerHTML = "";
+    if (emptyRow) {
+        emptyRow.hidden = data.jobs.length > 0;
+    }
+
+    let previous = emptyRow;
 
     data.jobs.forEach(job => {
-        const row = document.createElement("tr");
+        let row = document.getElementById("job-" + job.jobId);
 
-        row.insertCell().textContent = job.jobId;
-        row.insertCell().textContent = job.jobType;
-        row.insertCell().textContent = job.workerPid;
-        row.insertCell().textContent = job.result;
-        row.insertCell().textContent = job.status;
+        if (!row) {
+            row = createJobRow(job.jobId);
+        }
 
-        jobResults.appendChild(row);
+        const cells = row.cells;
+        const priority = priorityNames[job.priority] || job.priority;
+        const priorityTag = cells[2].firstChild;
+        const statusTag = cells[4].firstChild;
+        const resultButton = cells[5].firstChild;
+
+        setText(cells[1], job.jobType);
+        priorityTag.className = "priority priority-" + String(priority).toLowerCase();
+        setText(priorityTag, priority);
+        setText(cells[3], job.workerPid || "-");
+        statusTag.className = "badge badge-" + job.status.toLowerCase();
+        setText(statusTag, job.status);
+        setText(resultButton, job.result || "-");
+        resultButton.disabled = !job.result;
+
+        const wanted = previous ? previous.nextElementSibling : jobResults.firstElementChild;
+
+        if (row !== wanted) {
+            jobResults.insertBefore(row, wanted);
+        }
+
+        previous = row;
+        keep[row.id] = true;
+    });
+
+    Array.from(jobResults.querySelectorAll("tr")).forEach(row => {
+        if (row !== emptyRow && !keep[row.id]) {
+            row.remove();
+        }
     });
 }
 

@@ -15,10 +15,9 @@
 
         <nav>
             <a class="active" href="#dashboard">Dashboard</a>
-            <a href="#submit">Submit Job</a>
-            <a href="#queue">Job Queue</a>
             <a href="#worker-status">Workers</a>
-            <a href="#execution-results">Results</a>
+            <a href="#submit">Submit Job</a>
+            <a href="#jobs">Jobs</a>
             <a href="#activity-logs">Activity Logs</a>
         </nav>
     </div>
@@ -57,102 +56,81 @@
 
         </section>
 
-        <section class="panel" id="submit">
+        <section class="worker-section" id="worker-status">
 
-            <h2>Submit New Job</h2>
+            <h2>Workers</h2>
 
-            <div class="form-group">
-                <label for="jobName">Job Name</label>
-                <input type="text" id="jobName"
-                    placeholder="Enter job name">
-            </div>
-
-            <div class="form-group">
-                <label for="jobType">Job Type</label>
-                <select id="jobType">
-                    <option value="1">Factorial</option>
-                    <option value="2">Prime Check</option>
-                    <option value="3">Summation</option>
-                    <option value="4">Sorting</option>
-                    <option value="5">Fibonacci</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="jobValue">Job Value</label>
-                <input type="text" id="jobValue" inputmode="numeric"
-                    placeholder="Enter a number (Sorting: 9 3 7 1)">
-            </div>
-
-            <div class="form-group">
-                <label for="priority">Priority</label>
-                <select id="priority">
-                    <option value="High">High</option>
-                    <option value="Normal" selected>Normal</option>
-                    <option value="Low">Low</option>
-                </select>
-            </div>
-
-            <button id="submitJob" type="button">
-                Submit Job
-            </button>
-
-        </section>
-
-        <section class="panel" id="queue">
-
-            <h2>Job Queue</h2>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>Job ID</th>
-                        <th>Job Name</th>
-                        <th>Priority</th>
-                        <th>Status</th>
-                        <th>Result</th>
-                    </tr>
-                </thead>
-
-                <tbody id="jobTable">
-                </tbody>
-            </table>
-
-        </section>
-
-        <!-- Worker Status -->
-        <section class="panel" id="worker-status">
-
-            <h2>Worker Status</h2>
-
-            <div id="worker-list">
-                <!-- Worker information will appear here -->
+            <div id="worker-list" class="worker-grid">
             </div>
 
         </section>
 
-        <!-- Execution Results -->
-        <section class="panel" id="execution-results">
+        <div class="work-area">
 
-            <h2>Execution Results</h2>
+            <section class="panel" id="submit">
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>Job ID</th>
-                        <th>Job Type</th>
-                        <th>Worker PID</th>
-                        <th>Result</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
+                <h2>Submit Job</h2>
 
-                <tbody id="job-results">
-                    <!-- Job results will appear here -->
-                </tbody>
-            </table>
+                <div class="form-group">
+                    <label for="jobType">Job Type</label>
+                    <select id="jobType">
+                        <option value="1">Factorial</option>
+                        <option value="2">Prime Check</option>
+                        <option value="3">Summation</option>
+                        <option value="4">Sorting</option>
+                        <option value="5">Fibonacci</option>
+                    </select>
+                </div>
 
-        </section>
+                <div class="form-group">
+                    <label for="jobValue">Job Value</label>
+                    <input type="text" id="jobValue" inputmode="numeric"
+                        placeholder="Enter a number (Sorting: 9 3 7 1)">
+                </div>
+
+                <div class="form-group">
+                    <label for="priority">Priority</label>
+                    <select id="priority">
+                        <option value="High">High</option>
+                        <option value="Normal" selected>Normal</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+
+                <button id="submitJob" type="button">
+                    Submit Job
+                </button>
+
+            </section>
+
+            <section class="panel" id="jobs">
+
+                <h2>Jobs</h2>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Job ID</th>
+                                <th>Type</th>
+                                <th>Priority</th>
+                                <th>Worker</th>
+                                <th>Status</th>
+                                <th>Result</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="job-results">
+                            <tr class="empty-row">
+                                <td colspan="6">No jobs yet. Submit one to see it here.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </section>
+
+        </div>
 
         <section class="panel" id="activity-logs">
 

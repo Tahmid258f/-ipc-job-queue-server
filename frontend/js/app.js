@@ -1,6 +1,5 @@
 document.getElementById("submitJob").addEventListener("click", async function () {
 
-    const jobName = document.getElementById("jobName").value.trim();
     const jobType = Number(document.getElementById("jobType").value);
     const jobValueText = document.getElementById("jobValue").value.trim();
     const priorityText = document.getElementById("priority").value;
@@ -12,11 +11,6 @@ document.getElementById("submitJob").addEventListener("click", async function ()
         "Normal": 2,
         "Low": 3
     };
-
-    if (jobName === "") {
-        alert("Please enter a job name!");
-        return;
-    }
 
     const jobData = {
         jobType: jobType,
@@ -62,20 +56,10 @@ document.getElementById("submitJob").addEventListener("click", async function ()
             throw new Error(result.message || "Job submission failed");
         }
 
-        const table = document.getElementById("jobTable");
-        const row = table.insertRow();
-
-        row.id = "job-" + result.jobId;
-        row.insertCell().textContent = "J" + result.jobId;
-        row.insertCell().textContent = jobName;
-        row.insertCell().textContent = priorityText;
-        row.insertCell().textContent = "Pending";
-        row.insertCell().textContent = "-";
-
-        alert("Job submitted successfully!");
-
-        document.getElementById("jobName").value = "";
         document.getElementById("jobValue").value = "";
+        loadDashboardData();
+
+        alert("Job " + result.jobId + " submitted!");
 
     } catch (error) {
 
@@ -84,32 +68,6 @@ document.getElementById("submitJob").addEventListener("click", async function ()
     }
 
 });
-async function updateResults() {
-    try {
-        const response = await fetch("http://localhost:18080/api/results");
-
-        if (!response.ok) {
-            throw new Error("Failed to load results");
-        }
-
-        const data = await response.json();
-        data.results.forEach(job => {
-            const row = document.getElementById("job-" + job.jobId);
-
-            if (row) {
-                row.cells[3].textContent = job.status;
-                row.cells[4].textContent = job.result;
-            }
-        });
-
-    } catch (error) {
-        console.log("Results Error:", error);
-    }
-}
-
-updateResults();
-setInterval(updateResults, 1000);
-
 async function updateLogs() {
     try {
         const response = await fetch("http://localhost:18080/api/logs");
