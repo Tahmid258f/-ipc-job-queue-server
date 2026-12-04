@@ -29,6 +29,8 @@ function setServerStatus(online) {
 
     status.className = "status " + (online ? "online" : "offline");
     setText(status, online ? "Server online" : "Server offline");
+
+    document.getElementById("worker-list").classList.toggle("stale", !online);
 }
 
 // ==================================

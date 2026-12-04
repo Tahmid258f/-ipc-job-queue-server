@@ -18,6 +18,7 @@
 #include "shared_memory.hpp"
 #include "semaphore.hpp"
 #include "logger.hpp"
+#include "job_manager.hpp"
 
 using namespace std;
 
@@ -110,7 +111,7 @@ vector<int> sortNumbers(const vector<int> &numbers)
 // ==================================
 string generateFibonacci(int terms)
 {
-    if (terms < 0 || terms > 90)
+    if (terms < 0 || terms > MAX_FIBONACCI)
     {
         return "Invalid input";
     }
@@ -474,7 +475,7 @@ void runWorker(
             displayWorkerJob(job);
 
             writeLog("Worker " + to_string(workerId) + " received Job " + to_string(job.jobId) +
-                     " (type " + to_string(job.jobType) + ", priority " + to_string(job.priority) + ")");
+                     " (" + jobTypeName(job.jobType) + ", " + priorityName(job.priority) + ")");
 
             job.status = RUNNING;
             job.workerPid = getpid();

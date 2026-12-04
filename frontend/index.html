@@ -71,35 +71,41 @@
 
                 <h2>Submit Job</h2>
 
-                <div class="form-group">
-                    <label for="jobType">Job Type</label>
-                    <select id="jobType">
-                        <option value="1">Factorial</option>
-                        <option value="2">Prime Check</option>
-                        <option value="3">Summation</option>
-                        <option value="4">Sorting</option>
-                        <option value="5">Fibonacci</option>
-                    </select>
-                </div>
+                <form id="jobForm" novalidate>
 
-                <div class="form-group">
-                    <label for="jobValue">Job Value</label>
-                    <input type="text" id="jobValue" inputmode="numeric"
-                        placeholder="Enter a number (Sorting: 9 3 7 1)">
-                </div>
+                    <div class="form-group">
+                        <label for="jobType">Job Type</label>
+                        <select id="jobType">
+                            <option value="1">Factorial</option>
+                            <option value="2">Prime Check</option>
+                            <option value="3">Summation</option>
+                            <option value="4">Sorting</option>
+                            <option value="5">Fibonacci</option>
+                        </select>
+                    </div>
 
-                <div class="form-group">
-                    <label for="priority">Priority</label>
-                    <select id="priority">
-                        <option value="High">High</option>
-                        <option value="Normal" selected>Normal</option>
-                        <option value="Low">Low</option>
-                    </select>
-                </div>
+                    <div class="form-group">
+                        <label for="jobValue">Input</label>
+                        <input type="text" id="jobValue" inputmode="numeric" autocomplete="off"
+                            aria-describedby="jobHint jobError">
+                        <p class="field-hint" id="jobHint">A whole number from 0 to 20</p>
+                        <p class="field-error" id="jobError"></p>
+                    </div>
 
-                <button id="submitJob" type="button">
-                    Submit Job
-                </button>
+                    <div class="form-group">
+                        <label for="priority">Priority</label>
+                        <select id="priority">
+                            <option value="1">High</option>
+                            <option value="2" selected>Normal</option>
+                            <option value="3">Low</option>
+                        </select>
+                    </div>
+
+                    <button id="submitJob" type="submit">Submit Job</button>
+
+                    <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
+
+                </form>
 
             </section>
 

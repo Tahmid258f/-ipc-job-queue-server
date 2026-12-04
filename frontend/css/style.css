@@ -277,6 +277,40 @@ select:hover {
     border-color: #8296b2;
 }
 
+input[aria-invalid="true"] {
+    border-color: var(--bad);
+}
+
+.field-hint {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.field-error {
+    margin-top: 4px;
+    color: var(--bad);
+    font-size: 13px;
+}
+
+.field-error:empty,
+.form-message:empty {
+    display: none;
+}
+
+.form-message {
+    margin-top: 14px;
+    font-size: 14px;
+}
+
+.form-message.success {
+    color: var(--ok);
+}
+
+.form-message.error {
+    color: var(--bad);
+}
+
 button {
     background: var(--accent);
     color: var(--accent-ink);
@@ -335,6 +369,10 @@ tbody tr:hover {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 16px;
+}
+
+.worker-grid.stale .worker-tile {
+    opacity: 0.45;
 }
 
 .worker-tile {

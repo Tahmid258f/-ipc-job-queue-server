@@ -19,6 +19,9 @@ enum JobPriority
     LOW = 3
 };
 
+#define MAX_FACTORIAL 20
+#define MAX_FIBONACCI 44
+
 // Job types
 enum JobType
 {

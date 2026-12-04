@@ -1,6 +1,8 @@
 #ifndef JOB_MANAGER_HPP
 #define JOB_MANAGER_HPP
 
+#include <string>
+
 #include "job.hpp"
 
 // Generate a unique job ID
@@ -8,6 +10,10 @@ int generateJobId();
 
 // Validate job input
 bool validateJob(const Job &job);
+std::string jobProblem(const Job &job);
+
+std::string jobTypeName(int type);
+std::string priorityName(int priority);
 
 // Create a new job
 Job createJob(int clientId, JobType type,

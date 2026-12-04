@@ -62,16 +62,6 @@ void readResults()
     }
 }
 
-std::string jobTypeName(int type)
-{
-    if (type == FACTORIAL) return "Factorial";
-    if (type == PRIME_CHECK) return "Prime Check";
-    if (type == SUMMATION) return "Summation";
-    if (type == SORTING) return "Sorting";
-    if (type == FIBONACCI) return "Fibonacci";
-    return "Unknown";
-}
-
 std::string jobStatusName(int status)
 {
     if (status == PENDING) return "PENDING";
@@ -192,8 +182,10 @@ int main()
             strcpy(job.inputData, numbers.c_str());
         }
 
-        if (!validateJob(job))
-            return sendError(400, "Invalid job");
+        std::string problem = jobProblem(job);
+
+        if (problem != "")
+            return sendError(400, problem);
 
         int queueId = getQueueId();
 
@@ -204,7 +196,7 @@ int main()
             return sendError(503, "Job queue is full or server stopped. Try again later.");
 
         writeLog("Web API submitted Job " + std::to_string(job.jobId) +
-                 " (type " + std::to_string(job.jobType) + ", priority " + std::to_string(job.priority) + ")");
+                 " (" + jobTypeName(job.jobType) + ", " + priorityName(job.priority) + ")");
 
         crow::json::wvalue response;
         response["message"] = "Job submitted successfully";

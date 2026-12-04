@@ -15,21 +15,21 @@ int generateJobId()
 }
 
 // Validate job information
-bool validateJob(const Job &job)
+string jobProblem(const Job &job)
 {
     if (job.clientId <= 0)
-        return false;
+        return "Client ID is missing";
 
     if (job.jobType < FACTORIAL || job.jobType > FIBONACCI)
-        return false;
+        return "Job type must be 1 to 5";
 
     if (job.priority < HIGH || job.priority > LOW)
-        return false;
+        return "Priority must be High, Normal or Low";
 
     if (job.jobType == SORTING)
     {
         if (job.inputData[0] == '\0')
-            return false;
+            return "Enter numbers to sort, for example 9 3 7 1";
 
         stringstream ss(job.inputData);
 
@@ -42,21 +42,44 @@ bool validateJob(const Job &job)
         }
 
         if (!ss.eof() || numberCount == 0)
-            return false;
+            return "Sorting needs whole numbers separated by spaces";
     }
     else
     {
         if (job.inputNumber < 0)
-            return false;
+            return "Enter a whole number 0 or greater";
 
-        if (job.jobType == FACTORIAL && job.inputNumber > 20)
-            return false;
+        if (job.jobType == FACTORIAL && job.inputNumber > MAX_FACTORIAL)
+            return "Factorial accepts 0 to " + to_string(MAX_FACTORIAL);
 
-        if (job.jobType == FIBONACCI && job.inputNumber > 90)
-            return false;
+        if (job.jobType == FIBONACCI && job.inputNumber > MAX_FIBONACCI)
+            return "Fibonacci accepts 0 to " + to_string(MAX_FIBONACCI) + " terms";
     }
 
-    return true;
+    return "";
+}
+
+bool validateJob(const Job &job)
+{
+    return jobProblem(job) == "";
+}
+
+string jobTypeName(int type)
+{
+    if (type == FACTORIAL) return "Factorial";
+    if (type == PRIME_CHECK) return "Prime Check";
+    if (type == SUMMATION) return "Summation";
+    if (type == SORTING) return "Sorting";
+    if (type == FIBONACCI) return "Fibonacci";
+    return "Unknown";
+}
+
+string priorityName(int priority)
+{
+    if (priority == HIGH) return "High";
+    if (priority == MEDIUM) return "Normal";
+    if (priority == LOW) return "Low";
+    return "Unknown";
 }
 
 // Create a new job

@@ -101,7 +101,7 @@ Job type mapping:
 | 2 | Prime Check | 0 or more |
 | 3 | Summation | 0 or more |
 | 4 | Sorting | list of integers |
-| 5 | Fibonacci | 0 to 90 terms |
+| 5 | Fibonacci | 0 to 44 terms |
 
 Job status: PENDING, RUNNING, COMPLETED, FAILED.
 

@@ -98,7 +98,7 @@ Job createClientJob(int clientId)
     // Validate job
     if (!validateJob(job))
     {
-        cout << "Invalid job information!" << endl;
+        cout << "Invalid job: " << jobProblem(job) << endl;
         return {};
     }
 
