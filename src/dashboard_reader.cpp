@@ -26,6 +26,7 @@ const char* getJobTypeName(JobType type)
         case SORTING: return "Sorting";
         case FIBONACCI: return "Fibonacci";
         case SLEEP: return "Sleep";
+        case COUNT: return "Count";
         default: return "Unknown";
     }
 }

@@ -16,6 +16,7 @@ async function loadDashboardData() {
         displaySummary(data);
         displayWorkers(data);
         displayJobResults(data);
+        displayRace(data);
     }
     catch (error) {
         console.error("Dashboard loading error:", error);
@@ -264,6 +265,93 @@ async function cancelJob(jobId, button) {
         button.textContent = "Cancel";
     }
 }
+
+// ==================================
+// RACE CONDITION DEMO
+// ==================================
+
+let raceRun = null;
+
+function formatNumber(number) {
+    return Number(number).toLocaleString("en-US");
+}
+
+function showRaceResult(useLock, value, note, kind) {
+    const box = document.getElementById(useLock ? "raceResultLock" : "raceResultNoLock");
+
+    box.className = "race-result " + kind;
+    setText(box.querySelector(".race-value"), value);
+    setText(box.querySelector(".race-note"), note);
+}
+
+function setRaceButtons(disabled) {
+    document.getElementById("raceLock").disabled = disabled;
+    document.getElementById("raceNoLock").disabled = disabled;
+}
+
+async function startRace(useLock) {
+    setRaceButtons(true);
+    showRaceResult(useLock, "...", "Running 3 Count jobs", "");
+
+    try {
+        const response = await fetch("http://localhost:18080/api/race", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ lock: useLock })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            showRaceResult(useLock, "-", result.message, "bad");
+            setRaceButtons(false);
+            return;
+        }
+
+        raceRun = { lock: useLock, jobIds: result.jobIds };
+    }
+    catch (error) {
+        showRaceResult(useLock, "-", "Could not reach the web API on port 18080", "bad");
+        setRaceButtons(false);
+    }
+}
+
+function displayRace(data) {
+    if (raceRun === null || !data.race) {
+        return;
+    }
+
+    const jobs = data.jobs.filter(job => raceRun.jobIds.includes(job.jobId));
+    const done = jobs.filter(job => job.status !== "RUNNING" && job.status !== "PENDING");
+
+    if (done.length < raceRun.jobIds.length) {
+        return;
+    }
+
+    const useLock = raceRun.lock;
+    raceRun = null;
+    setRaceButtons(false);
+
+    if (done.some(job => job.status !== "COMPLETED")) {
+        showRaceResult(useLock, "-", "A Count job did not finish", "bad");
+        return;
+    }
+
+    const lost = data.race.expected - data.race.counter;
+    const note = "Expected " + formatNumber(data.race.expected) + " · Lost " + formatNumber(lost);
+
+    showRaceResult(useLock, formatNumber(data.race.counter), note, lost === 0 ? "good" : "bad");
+}
+
+document.getElementById("raceLock").addEventListener("click", function () {
+    startRace(true);
+});
+
+document.getElementById("raceNoLock").addEventListener("click", function () {
+    startRace(false);
+});
 
 // ==================================
 // NAVIGATION HIGHLIGHT

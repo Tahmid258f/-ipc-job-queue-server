@@ -22,6 +22,7 @@
 #include "shared_memory.hpp"
 #include "semaphore.hpp"
 #include "cancel_job.hpp"
+#include "race_demo.hpp"
 
 int getQueueId()
 {
@@ -228,6 +229,40 @@ int main()
         return crow::response(200, response);
     });
 
+    CROW_ROUTE(app, "/api/race").methods(crow::HTTPMethod::POST)
+    ([](const crow::request &request)
+    {
+        auto data = crow::json::load(request.body);
+
+        if (!data || !data.has("lock"))
+            return sendError(400, "Send lock: true or false");
+
+        bool useLock = data["lock"].b();
+        int queueId = getQueueId();
+
+        if (queueId == -1 || !resetRaceCounter())
+            return sendError(503, "Job server is not running");
+
+        crow::json::wvalue response;
+
+        for (int i = 0; i < MAX_WORKERS; i++)
+        {
+            Job job = createJob(getpid(), COUNT, HIGH, useLock ? 1 : 0);
+
+            if (!submitJob(queueId, job))
+                return sendError(503, "Job queue is full or server stopped. Try again later.");
+
+            response["jobIds"][i] = job.jobId;
+        }
+
+        writeLog(std::string("Web API started the race demo ") + (useLock ? "with" : "without") + " the semaphore");
+
+        response["lock"] = useLock;
+        response["expected"] = COUNT_TIMES * MAX_WORKERS;
+
+        return crow::response(200, response);
+    });
+
     CROW_ROUTE(app, "/api/results")
     ([]()
     {
@@ -296,6 +331,9 @@ int main()
         response["summary"]["queued"] = queued;
         response["summary"]["completed"] = completed;
         response["summary"]["failed"] = failed;
+
+        response["race"]["counter"] = copy.raceCounter;
+        response["race"]["expected"] = COUNT_TIMES * MAX_WORKERS;
 
         int count = 0;
 

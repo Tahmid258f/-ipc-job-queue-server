@@ -20,8 +20,8 @@ string jobProblem(const Job &job)
     if (job.clientId <= 0)
         return "Client ID is missing";
 
-    if (job.jobType < FACTORIAL || job.jobType > SLEEP)
-        return "Job type must be 1 to 6";
+    if (job.jobType < FACTORIAL || job.jobType > COUNT)
+        return "Job type must be 1 to 7";
 
     if (job.priority < HIGH || job.priority > LOW)
         return "Priority must be High, Normal or Low";
@@ -57,6 +57,9 @@ string jobProblem(const Job &job)
 
         if (job.jobType == SLEEP && (job.inputNumber < 1 || job.inputNumber > MAX_SLEEP))
             return "Sleep accepts 1 to " + to_string(MAX_SLEEP) + " seconds";
+
+        if (job.jobType == COUNT && job.inputNumber > 1)
+            return "Count accepts 1 (with the semaphore) or 0 (without)";
     }
 
     return "";
@@ -75,6 +78,7 @@ string jobTypeName(int type)
     if (type == SORTING) return "Sorting";
     if (type == FIBONACCI) return "Fibonacci";
     if (type == SLEEP) return "Sleep";
+    if (type == COUNT) return "Count";
     return "Unknown";
 }
 

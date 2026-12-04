@@ -103,6 +103,7 @@ Job type mapping:
 | 4 | Sorting | list of integers |
 | 5 | Fibonacci | 0 to 44 terms |
 | 6 | Sleep | 1 to 60 seconds |
+| 7 | Count | 1 = with the semaphore, 0 = without (race condition demo) |
 
 Job status: PENDING, RUNNING, COMPLETED, FAILED, CANCELLED, TIMED_OUT.
 
@@ -205,7 +206,15 @@ Shared memory structure:
         int jobCount;
         Job jobs[MAX_SHARED_JOBS];      // 100
         WorkerInfo workers[MAX_WORKERS]; // 3
+        int raceCounter;                // shared counter for the race demo
+        int raceReady;                  // how many Count jobs have started
     };
+
+### Race Condition Demo
+
+The web page has a "Race Condition Demo" card. `POST /api/race` with `{"lock": true}` or `{"lock": false}` resets `raceCounter` and sends 3 Count jobs, one for each worker.
+
+Each Count job waits until all 3 have started (`raceReady`), then adds 1 to `raceCounter` 200,000 times as a separate read and write. With the semaphore each read and write happens inside a lock, so the total is always 600,000. Without it, workers read the same value and overwrite each other, and many updates are lost (about 200,000 of 600,000 survive on a multi-core machine). Normal jobs always use the semaphore.
 
 When the job list is full, the oldest finished job is removed to make room. Running jobs are never removed.
 

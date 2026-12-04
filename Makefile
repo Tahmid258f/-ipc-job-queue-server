@@ -28,7 +28,7 @@ clean:
 	rm -rf build bin
 
 BACKEND = bin/web_api
-BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp src/semaphore.cpp src/cancel_job.cpp
+BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp src/semaphore.cpp src/cancel_job.cpp src/race_demo.cpp
 BACKEND_FLAGS = -isystem backend/external/Crow/include $(ASIO_FLAGS) -pthread
 
 backend: $(BACKEND)
@@ -39,7 +39,7 @@ $(BACKEND): $(BACKEND_SRC) $(wildcard include/*.hpp)
 
 TEST_NAMES = test_job_executor test_job_manager test_execute_job test_worker test_worker_signal \
              test_semaphore test_shared_memory test_priority_queue test_worker_receive \
-             test_worker_queue test_shared_memory_reader test_job_timeout
+             test_worker_queue test_shared_memory_reader test_job_timeout test_race
 TEST_BINS = $(TEST_NAMES:%=bin/tests/%)
 TEST_LIB_OBJ = build/worker.o build/job_manager.o build/job_executor.o build/shared_memory.o \
                build/semaphore.o build/logger.o
@@ -47,6 +47,10 @@ TEST_LIB_OBJ = build/worker.o build/job_manager.o build/job_executor.o build/sha
 bin/tests/test_job_timeout: tests/test_job_timeout.cpp $(TEST_LIB_OBJ) build/cancel_job.o build/client_ipc.o
 	mkdir -p bin/tests
 	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/cancel_job.o build/client_ipc.o -o $@
+
+bin/tests/test_race: tests/test_race.cpp $(TEST_LIB_OBJ) build/race_demo.o build/client_ipc.o
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/race_demo.o build/client_ipc.o -o $@
 
 bin/tests/%: tests/%.cpp $(TEST_LIB_OBJ)
 	mkdir -p bin/tests

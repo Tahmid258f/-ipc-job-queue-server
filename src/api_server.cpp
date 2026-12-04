@@ -137,7 +137,7 @@ bool buildJob(
         return false;
     }
 
-    if (type < FACTORIAL || type > SLEEP ||
+    if (type < FACTORIAL || type > COUNT ||
         priority < HIGH || priority > LOW)
     {
         return false;

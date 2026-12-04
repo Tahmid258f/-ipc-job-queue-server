@@ -500,6 +500,72 @@ tbody tr:hover {
     color: var(--muted);
 }
 
+.panel-note {
+    color: var(--muted);
+    max-width: 70ch;
+    margin: -8px 0 18px;
+}
+
+.race-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+button.secondary {
+    background: none;
+    border: 1px solid var(--input-line);
+    color: var(--text);
+}
+
+button.secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent-hover);
+}
+
+button.secondary:disabled {
+    background: none;
+    border-color: var(--line);
+    color: var(--muted);
+}
+
+.race-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.race-result {
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+}
+
+.race-value {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.race-note {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.race-result.good .race-value,
+.race-result.good .race-note {
+    color: var(--ok);
+}
+
+.race-result.bad .race-value,
+.race-result.bad .race-note {
+    color: var(--bad);
+}
+
 .work-area {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);

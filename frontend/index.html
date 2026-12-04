@@ -17,6 +17,7 @@
         <nav aria-label="Sections">
             <a class="active" href="#dashboard" aria-current="true">Dashboard</a>
             <a href="#worker-status">Workers</a>
+            <a href="#race">Race Demo</a>
             <a href="#submit">Submit Job</a>
             <a href="#jobs">Jobs</a>
             <a href="#activity-logs">Activity Logs</a>
@@ -62,6 +63,36 @@
             <h2>Workers</h2>
 
             <div id="worker-list" class="worker-grid">
+            </div>
+
+        </section>
+
+        <section class="panel" id="race">
+
+            <h2>Race Condition Demo</h2>
+
+            <p class="panel-note">
+                Each of the 3 workers adds 1 to the same counter in shared memory 200,000 times.
+                With the semaphore only one worker changes it at a time.
+            </p>
+
+            <div class="race-actions">
+                <button type="button" id="raceLock">Run with semaphore</button>
+                <button type="button" id="raceNoLock" class="secondary">Run without semaphore</button>
+            </div>
+
+            <div class="race-results" aria-live="polite">
+                <div class="race-result" id="raceResultLock">
+                    <p class="summary-label">With semaphore</p>
+                    <p class="race-value">-</p>
+                    <p class="race-note">Not run yet</p>
+                </div>
+
+                <div class="race-result" id="raceResultNoLock">
+                    <p class="summary-label">Without semaphore</p>
+                    <p class="race-value">-</p>
+                    <p class="race-note">Not run yet</p>
+                </div>
             </div>
 
         </section>

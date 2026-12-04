@@ -12,6 +12,7 @@
 #include <sys/wait.h>
 #include <cerrno>
 #include <cstdio>
+#include <ctime>
 
 #include "worker.hpp"
 #include "job.hpp"
@@ -26,6 +27,9 @@ using namespace std;
 volatile sig_atomic_t shutdownRequested = 0;
 volatile sig_atomic_t alarmFired = 0;
 volatile sig_atomic_t cancelSignal = 0;
+
+SharedMemoryData *workerShared = nullptr;
+int workerSemid = -1;
 
 // Signal Handler
 void handleShutdownSignal(int signal)
@@ -270,6 +274,42 @@ void displayWorkerJob(const Job &job)
 }
 
 // ==================================
+// COUNT (RACE CONDITION DEMO)
+// ==================================
+void waitForOtherCounters()
+{
+    if (lockSharedMemory(workerSemid))
+    {
+        workerShared->raceReady++;
+        unlockSharedMemory(workerSemid);
+    }
+
+    volatile int *ready = &workerShared->raceReady;
+    time_t giveUp = time(nullptr) + 3;
+
+    while (*ready < MAX_WORKERS && time(nullptr) < giveUp)
+    {
+    }
+}
+
+void countWithOthers(bool useLock)
+{
+    volatile int *counter = &workerShared->raceCounter;
+
+    for (int i = 0; i < COUNT_TIMES; i++)
+    {
+        if (useLock)
+            lockSharedMemory(workerSemid);
+
+        int value = *counter;
+        *counter = value + 1;
+
+        if (useLock)
+            unlockSharedMemory(workerSemid);
+    }
+}
+
+// ==================================
 // EXECUTE JOB
 // ==================================
 bool executeJob(Job &job, int workerId)
@@ -351,6 +391,21 @@ bool executeJob(Job &job, int workerId)
             }
             break;
 
+        case COUNT:
+            if (workerShared == nullptr || job.inputNumber < 0 || job.inputNumber > 1)
+            {
+                result = "Invalid count input";
+            }
+            else
+            {
+                waitForOtherCounters();
+                countWithOthers(job.inputNumber == 1);
+
+                result = "Added " + to_string(COUNT_TIMES) +
+                         (job.inputNumber == 1 ? " with the semaphore" : " without the semaphore");
+            }
+            break;
+
         case SLEEP:
             if (job.inputNumber < 1 || job.inputNumber > MAX_SLEEP)
             {
@@ -379,6 +434,7 @@ bool executeJob(Job &job, int workerId)
         result == "Invalid sorting input" ||
         result == "Invalid Fibonacci input" ||
         result == "Invalid sleep input" ||
+        result == "Invalid count input" ||
         result == "Unknown job type")
     {
         job.status = FAILED;
@@ -559,6 +615,8 @@ void runWorker(
 )
 {
     shutdownRequested = 0;
+    workerShared = sharedData;
+    workerSemid = semid;
 
     // Ignore SIGINT (Ctrl+C) so only the server's SIGTERM stops workers
     struct sigaction ignoreAction{};

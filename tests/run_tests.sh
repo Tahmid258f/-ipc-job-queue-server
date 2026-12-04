@@ -93,6 +93,7 @@ else
 fi
 
 runTest test_job_timeout
+runTest test_race
 
 kill -INT $SERVER_PID
 wait $SERVER_PID

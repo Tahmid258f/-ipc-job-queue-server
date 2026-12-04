@@ -33,6 +33,9 @@ struct SharedMemoryData
     Job jobs[MAX_SHARED_JOBS];
 
     WorkerInfo workers[MAX_WORKERS];
+
+    int raceCounter;
+    int raceReady;
 };
 
 int createSharedMemory();

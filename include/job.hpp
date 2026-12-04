@@ -24,6 +24,7 @@ enum JobPriority
 #define MAX_FIBONACCI 44
 #define MAX_SLEEP 60
 #define JOB_TIMEOUT 10
+#define COUNT_TIMES 200000
 
 // Job types
 enum JobType
@@ -33,7 +34,8 @@ enum JobType
     SUMMATION,
     SORTING,
     FIBONACCI,
-    SLEEP
+    SLEEP,
+    COUNT
 };
 
 // Common job information

@@ -231,6 +231,8 @@ void startServer()
 
     // Initialize Shared Memory
     sharedData->jobCount = 0;
+    sharedData->raceCounter = 0;
+    sharedData->raceReady = 0;
 
     // Initialize Worker Information
     for (int i = 0; i < MAX_WORKERS; i++)
