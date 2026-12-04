@@ -424,6 +424,7 @@ void runWorker(
             {
                 cerr << "Worker " << workerId
                      << " could not lock Shared Memory." << endl;
+                executeJob(job, workerId);
                 continue;
             }
 
@@ -443,7 +444,6 @@ void runWorker(
             {
                 cerr << "Worker " << workerId
                      << " could not add Job to Shared Memory." << endl;
-                continue;
             }
 
             // Execute Job

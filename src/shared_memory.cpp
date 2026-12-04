@@ -77,8 +77,30 @@ bool addJobToSharedMemory(SharedMemoryData *sharedData, const Job &job)
 
     if (sharedData->jobCount >= MAX_SHARED_JOBS)
     {
-        cout << "Shared Memory is full!" << endl;
-        return false;
+        int oldest = -1;
+
+        for (int i = 0; i < sharedData->jobCount; i++)
+        {
+            if (sharedData->jobs[i].status == COMPLETED ||
+                sharedData->jobs[i].status == FAILED)
+            {
+                oldest = i;
+                break;
+            }
+        }
+
+        if (oldest == -1)
+        {
+            cout << "Shared Memory is full!" << endl;
+            return false;
+        }
+
+        for (int i = oldest; i < sharedData->jobCount - 1; i++)
+        {
+            sharedData->jobs[i] = sharedData->jobs[i + 1];
+        }
+
+        sharedData->jobCount--;
     }
 
     sharedData->jobs[sharedData->jobCount] = job;
