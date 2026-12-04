@@ -93,6 +93,26 @@ h3 {
     font-weight: 600;
 }
 
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+main section,
+header {
+    scroll-margin-top: 20px;
+}
+
 .mono {
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
@@ -107,9 +127,10 @@ h3 {
     position: fixed;
 }
 
-.sidebar h2 {
+.brand {
     color: var(--accent);
     font-size: 17px;
+    font-weight: 600;
     letter-spacing: 0.04em;
     padding: 0 12px;
     margin-bottom: 32px;
@@ -551,19 +572,84 @@ tbody tr:hover {
     }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 760px) {
+    body {
+        display: block;
+    }
+
     .sidebar {
-        width: 160px;
-        padding: 24px 12px;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        width: 100%;
+        height: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 0 0 16px;
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+        flex-shrink: 0;
+        font-size: 14px;
+        padding: 0;
+        margin: 0;
+    }
+
+    .sidebar nav {
+        display: flex;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .sidebar nav a {
+        flex-shrink: 0;
+        margin: 0;
+        padding: 14px 12px;
+        border-radius: 0;
+        border-bottom: 2px solid transparent;
+        white-space: nowrap;
+    }
+
+    .sidebar nav a.active {
+        background: none;
+        border-bottom-color: var(--accent);
     }
 
     .main-content {
-        margin-left: 160px;
-        width: calc(100% - 160px);
-        padding: 15px;
+        margin-left: 0;
+        width: auto;
+        padding: 20px 16px 40px;
+    }
+
+    main section,
+    header {
+        scroll-margin-top: 64px;
+    }
+
+    header {
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .panel {
+        padding: 18px 16px;
     }
 
     .summary-item {
         padding: 14px 16px;
+    }
+
+    .summary-value {
+        font-size: 24px;
+    }
+}
+
+@media (max-width: 480px) {
+    .worker-grid {
+        grid-template-columns: 1fr;
     }
 }

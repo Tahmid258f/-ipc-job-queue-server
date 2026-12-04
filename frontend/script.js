@@ -213,6 +213,54 @@ function displayJobResults(data) {
 }
 
 // ==================================
+// NAVIGATION HIGHLIGHT
+// ==================================
+
+const navLinks = Array.from(document.querySelectorAll(".sidebar nav a"));
+
+function setActiveLink(id) {
+    navLinks.forEach(link => {
+        const active = link.getAttribute("href") === "#" + id;
+
+        link.classList.toggle("active", active);
+
+        if (active && !link.hasAttribute("aria-current")) {
+            link.setAttribute("aria-current", "true");
+
+            const nav = link.parentElement;
+
+            if (nav.scrollWidth > nav.clientWidth) {
+                nav.scrollLeft = link.offsetLeft - nav.offsetLeft - 16;
+            }
+        }
+        else {
+            link.removeAttribute("aria-current");
+        }
+    });
+}
+
+function updateActiveLink() {
+    let current = "dashboard";
+
+    navLinks.forEach(link => {
+        const section = document.querySelector(link.getAttribute("href"));
+
+        if (section && section.getBoundingClientRect().top <= 140) {
+            current = section.id;
+        }
+    });
+
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) {
+        current = navLinks[navLinks.length - 1].getAttribute("href").slice(1);
+    }
+
+    setActiveLink(current);
+}
+
+window.addEventListener("scroll", updateActiveLink, { passive: true });
+updateActiveLink();
+
+// ==================================
 // INITIALIZE DASHBOARD
 // ==================================
 

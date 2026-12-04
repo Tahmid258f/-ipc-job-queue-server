@@ -5,22 +5,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IPC Job Queue Server</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body>
 
-    <div class="sidebar">
-        <h2>IPC SERVER</h2>
+    <aside class="sidebar">
+        <p class="brand">IPC SERVER</p>
 
-        <nav>
-            <a class="active" href="#dashboard">Dashboard</a>
+        <nav aria-label="Sections">
+            <a class="active" href="#dashboard" aria-current="true">Dashboard</a>
             <a href="#worker-status">Workers</a>
             <a href="#submit">Submit Job</a>
             <a href="#jobs">Jobs</a>
             <a href="#activity-logs">Activity Logs</a>
         </nav>
-    </div>
+    </aside>
 
     <main class="main-content">
 
@@ -113,8 +114,9 @@
 
                 <h2>Jobs</h2>
 
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0" aria-label="Jobs table">
                     <table>
+                        <caption class="visually-hidden">Jobs, newest first</caption>
                         <thead>
                             <tr>
                                 <th>Job ID</th>
@@ -142,7 +144,7 @@
 
             <h2>Activity Logs</h2>
 
-            <div id="logList" class="log-list">
+            <div id="logList" class="log-list" tabindex="0" aria-label="Activity log, newest first">
                 No logs yet.
             </div>
 
