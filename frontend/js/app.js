@@ -65,10 +65,12 @@ document.getElementById("submitJob").addEventListener("click", async function ()
         const table = document.getElementById("jobTable");
         const row = table.insertRow();
 
+        row.id = "job-" + result.jobId;
         row.insertCell().textContent = "J" + result.jobId;
         row.insertCell().textContent = jobName;
         row.insertCell().textContent = priorityText;
         row.insertCell().textContent = "Pending";
+        row.insertCell().textContent = "-";
 
         document.getElementById("totalJobs").textContent =
             Number(document.getElementById("totalJobs").textContent) + 1;
@@ -108,3 +110,37 @@ async function updateQueueStats() {
 
 updateQueueStats();
 setInterval(updateQueueStats, 3000);
+
+async function updateResults() {
+    try {
+        const response = await fetch("http://localhost:18080/api/results");
+
+        if (!response.ok) {
+            throw new Error("Failed to load results");
+        }
+
+        const data = await response.json();
+        let completed = 0;
+
+        data.results.forEach(job => {
+            if (job.status === "COMPLETED") {
+                completed++;
+            }
+
+            const row = document.getElementById("job-" + job.jobId);
+
+            if (row) {
+                row.cells[3].textContent = job.status;
+                row.cells[4].textContent = job.result;
+            }
+        });
+
+        document.getElementById("completedJobs").textContent = completed;
+
+    } catch (error) {
+        console.log("Results Error:", error);
+    }
+}
+
+updateResults();
+setInterval(updateResults, 1000);

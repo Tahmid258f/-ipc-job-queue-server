@@ -6,6 +6,9 @@
 #include <cstring>
 #include <cstdio>
 #include <string>
+#include <map>
+#include <mutex>
+#include <thread>
 
 #include "job.hpp"
 #include "job_manager.hpp"
@@ -20,6 +23,36 @@ int getQueueId()
         return -1;
 
     return msgget(key, IPC_PERMISSIONS);
+}
+
+std::map<int, Job> results;
+std::mutex resultsLock;
+
+void readResults()
+{
+    int clientId = getpid();
+
+    while (true)
+    {
+        int resultQueueId = getResultQueue();
+
+        if (resultQueueId == -1)
+        {
+            sleep(1);
+            continue;
+        }
+
+        JobMessage message{};
+
+        if (msgrcv(resultQueueId, &message, sizeof(Job), clientId, 0) == -1)
+        {
+            sleep(1);
+            continue;
+        }
+
+        std::lock_guard<std::mutex> lock(resultsLock);
+        results[message.job.jobId] = message.job;
+    }
 }
 
 crow::response sendError(int code, std::string message)
@@ -110,6 +143,30 @@ int main()
         return crow::response(200, response);
     });
 
+    CROW_ROUTE(app, "/api/results")
+    ([]()
+    {
+        std::lock_guard<std::mutex> lock(resultsLock);
+
+        crow::json::wvalue response;
+        int i = 0;
+
+        for (auto &item : results)
+        {
+            Job &job = item.second;
+
+            response["results"][i]["jobId"] = job.jobId;
+            response["results"][i]["status"] = job.status == COMPLETED ? "COMPLETED" : "FAILED";
+            response["results"][i]["result"] = job.result;
+            i++;
+        }
+
+        if (i == 0)
+            response["results"] = std::vector<int>();
+
+        return crow::response(200, response);
+    });
+
     CROW_ROUTE(app, "/api/queue-stats")
     ([]()
     {
@@ -135,6 +192,9 @@ int main()
 
         return crow::response(200, response);
     });
+
+    std::thread resultThread(readResults);
+    resultThread.detach();
 
     app.port(18080).multithreaded().run();
 
