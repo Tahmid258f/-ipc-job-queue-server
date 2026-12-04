@@ -28,6 +28,10 @@ function setServerStatus(online) {
     const status = document.getElementById("serverStatus");
 
     status.className = "status " + (online ? "online" : "offline");
+
+    if (online && formMessage.textContent.startsWith("Could not reach")) {
+        showMessage("", "");
+    }
     setText(status, online ? "Server online" : "Server offline");
 
     document.getElementById("worker-list").classList.toggle("stale", !online);
@@ -273,7 +277,10 @@ function setActiveLink(id) {
 
         link.classList.toggle("active", active);
 
-        if (active && !link.hasAttribute("aria-current")) {
+        if (!active) {
+            link.removeAttribute("aria-current");
+        }
+        else if (!link.hasAttribute("aria-current")) {
             link.setAttribute("aria-current", "true");
 
             const nav = link.parentElement;
@@ -282,11 +289,19 @@ function setActiveLink(id) {
                 nav.scrollLeft = link.offsetLeft - nav.offsetLeft - 16;
             }
         }
-        else {
-            link.removeAttribute("aria-current");
-        }
     });
 }
+
+let clickedSection = "";
+let clickedTime = 0;
+
+navLinks.forEach(link => {
+    link.addEventListener("click", function () {
+        clickedSection = link.getAttribute("href").slice(1);
+        clickedTime = Date.now();
+        setActiveLink(clickedSection);
+    });
+});
 
 function updateActiveLink() {
     let current = "dashboard";
@@ -298,6 +313,19 @@ function updateActiveLink() {
             current = section.id;
         }
     });
+
+    const clicked = clickedSection ? document.getElementById(clickedSection) : null;
+
+    if (clicked) {
+        const box = clicked.getBoundingClientRect();
+
+        if (Date.now() - clickedTime < 1000 || (box.top <= 140 && box.bottom > 140)) {
+            current = clickedSection;
+        }
+        else if (box.bottom <= 140) {
+            clickedSection = "";
+        }
+    }
 
     if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) {
         current = navLinks[navLinks.length - 1].getAttribute("href").slice(1);
