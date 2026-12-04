@@ -27,7 +27,17 @@ build/%.o: src/%.cpp
 clean:
 	rm -rf build bin
 
-.PHONY: all clean test-executor
+BACKEND = bin/web_api
+BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp
+BACKEND_FLAGS = -isystem backend/external/Crow/include $(ASIO_FLAGS) -pthread
+
+backend: $(BACKEND)
+
+$(BACKEND): $(BACKEND_SRC)
+	mkdir -p bin
+	$(CXX) $(CXXFLAGS) $(BACKEND_FLAGS) $(BACKEND_SRC) -o $(BACKEND)
+
+.PHONY: all clean test-executor backend
 TEST_EXECUTOR = bin/test_job_executor
 
 TEST_EXECUTOR_SRC = src/test_job_executor.cpp src/job_executor.cpp

@@ -2,29 +2,46 @@
 #include "crow.h"
 #include <sys/ipc.h>
 #include <sys/msg.h>
+#include <unistd.h>
 #include <cstring>
 #include <cstdio>
 #include <string>
 
-#include "../include/job.h"
+#include "job.hpp"
+#include "job_manager.hpp"
+#include "ipc_config.hpp"
+#include "client_ipc.hpp"
+
+int getQueueId()
+{
+    key_t key = ftok(IPC_KEY_PATH, IPC_PROJECT_ID);
+
+    if (key == -1)
+        return -1;
+
+    return msgget(key, IPC_PERMISSIONS);
+}
+
+crow::response sendError(int code, std::string message)
+{
+    crow::json::wvalue response;
+    response["message"] = message;
+    return crow::response(code, response);
+}
 
 int main()
 {
     crow::App<crow::CORSHandler> app;
-auto& cors = app.get_middleware<crow::CORSHandler>();
+    auto& cors = app.get_middleware<crow::CORSHandler>();
 
-cors.global()
-    .origin("*")
-    .methods("POST"_method, "GET"_method)
-    .headers("Content-Type");
+    cors.global()
+        .origin("*")
+        .methods("POST"_method, "GET"_method)
+        .headers("Content-Type");
 
-    key_t key = 1234;
-    int queueId = msgget(key, IPC_CREAT | 0666);
-
-    if (queueId == -1)
+    if (getQueueId() == -1)
     {
-        perror("Message Queue Error");
-        return 1;
+        printf("Server is not running. Start bin/server first.\n");
     }
 
     CROW_ROUTE(app, "/api/health")
@@ -33,42 +50,58 @@ cors.global()
         crow::json::wvalue response;
         response["status"] = "online";
         response["message"] = "Crow API is working";
+        response["serverRunning"] = getQueueId() != -1;
         return response;
     });
 
     CROW_ROUTE(app, "/api/jobs").methods(crow::HTTPMethod::POST)
-    ([queueId](const crow::request& req)
+    ([](const crow::request& req)
     {
         auto data = crow::json::load(req.body);
 
         if (!data)
-            return crow::response(400, "Invalid JSON");
+            return sendError(400, "Invalid JSON");
 
-        JobMessage job{};
+        if (!data.has("jobType") || !data.has("priority"))
+            return sendError(400, "Job type and priority are required");
 
-        job.messageType = 1;
-        job.jobId = data["jobId"].i();
-        job.priority = data["priority"].i();
-        job.value = data["value"].i();
+        int jobType = data["jobType"].i();
+        int priority = data["priority"].i();
+        int value = 0;
 
-        std::string jobName = data["jobName"].s();
-        std::string jobType = data["jobType"].s();
-
-        std::strncpy(job.jobName, jobName.c_str(), sizeof(job.jobName) - 1);
-        std::strncpy(job.jobType, jobType.c_str(), sizeof(job.jobType) - 1);
-
-        int result = msgsnd(
-            queueId,
-            &job,
-            sizeof(JobMessage) - sizeof(long),
-            0
-        );
-
-        if (result == -1)
+        if (jobType != SORTING)
         {
-            perror("Message Sending Failed");
-            return crow::response(500, "Job Sending Failed");
+            if (!data.has("value"))
+                return sendError(400, "Job value is required");
+
+            value = data["value"].i();
         }
+
+        Job job = createJob(getpid(), (JobType)jobType, (JobPriority)priority, value);
+
+        if (jobType == SORTING)
+        {
+            if (!data.has("inputData"))
+                return sendError(400, "Numbers are required for sorting");
+
+            std::string numbers = data["inputData"].s();
+
+            if (numbers.size() >= sizeof(job.inputData))
+                return sendError(400, "Too many numbers");
+
+            strcpy(job.inputData, numbers.c_str());
+        }
+
+        if (!validateJob(job))
+            return sendError(400, "Invalid job");
+
+        int queueId = getQueueId();
+
+        if (queueId == -1)
+            return sendError(503, "Job server is not running");
+
+        if (!submitJob(queueId, job))
+            return sendError(500, "Job sending failed");
 
         crow::json::wvalue response;
         response["message"] = "Job submitted successfully";
@@ -76,22 +109,33 @@ cors.global()
 
         return crow::response(200, response);
     });
-CROW_ROUTE(app, "/api/queue-stats")
-([queueId]()
-{
-    struct msqid_ds info;
 
-    if (msgctl(queueId, IPC_STAT, &info) == -1)
-        return crow::response(500, "Queue monitoring failed");
+    CROW_ROUTE(app, "/api/queue-stats")
+    ([]()
+    {
+        int queueId = getQueueId();
 
-    crow::json::wvalue response;
+        if (queueId == -1)
+            return sendError(503, "Job server is not running");
 
-    response["pendingJobs"] = info.msg_qnum;
-    response["currentBytes"] = info.__msg_cbytes;
-    response["maxBytes"] = info.msg_qbytes;
+        struct msqid_ds info;
 
-    return crow::response(200, response);
-});
+        if (msgctl(queueId, IPC_STAT, &info) == -1)
+            return sendError(500, "Queue monitoring failed");
+
+        crow::json::wvalue response;
+
+        response["pendingJobs"] = info.msg_qnum;
+#ifdef __linux__
+        response["currentBytes"] = info.__msg_cbytes;
+#else
+        response["currentBytes"] = info.msg_cbytes;
+#endif
+        response["maxBytes"] = info.msg_qbytes;
+
+        return crow::response(200, response);
+    });
+
     app.port(18080).multithreaded().run();
 
     return 0;

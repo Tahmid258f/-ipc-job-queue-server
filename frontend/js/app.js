@@ -1,11 +1,11 @@
-let nextJobId = 202;
-
 document.getElementById("submitJob").addEventListener("click", async function () {
 
     const jobName = document.getElementById("jobName").value.trim();
-    const jobType = document.getElementById("jobType").value;
-    const jobValue = Number(document.getElementById("jobValue").value);
+    const jobType = Number(document.getElementById("jobType").value);
+    const jobValueText = document.getElementById("jobValue").value.trim();
     const priorityText = document.getElementById("priority").value;
+
+    const SORTING = 4;
 
     const priorityMap = {
         "High": 1,
@@ -18,18 +18,25 @@ document.getElementById("submitJob").addEventListener("click", async function ()
         return;
     }
 
-    if (!Number.isInteger(jobValue) || jobValue < 1) {
-        alert("Please enter a valid job value!");
-        return;
-    }
-
     const jobData = {
-        jobId: nextJobId,
-        jobName: jobName,
         jobType: jobType,
-        priority: priorityMap[priorityText],
-        value: jobValue
+        priority: priorityMap[priorityText]
     };
+
+    if (jobType === SORTING) {
+        if (jobValueText === "") {
+            alert("Please enter numbers for sorting!");
+            return;
+        }
+        jobData.inputData = jobValueText;
+    } else {
+        const jobValue = Number(jobValueText);
+        if (jobValueText === "" || !Number.isInteger(jobValue) || jobValue < 0) {
+            alert("Please enter a valid job value!");
+            return;
+        }
+        jobData.value = jobValue;
+    }
 
     try {
 
@@ -50,20 +57,16 @@ document.getElementById("submitJob").addEventListener("click", async function ()
         const table = document.getElementById("jobTable");
         const row = table.insertRow();
 
-        row.innerHTML = `
-            <td>J${jobData.jobId}</td>
-            <td>${jobName}</td>
-            <td>${priorityText}</td>
-            <td>Pending</td>
-        `;
+        row.insertCell().textContent = "J" + result.jobId;
+        row.insertCell().textContent = jobName;
+        row.insertCell().textContent = priorityText;
+        row.insertCell().textContent = "Pending";
 
         document.getElementById("totalJobs").textContent =
             Number(document.getElementById("totalJobs").textContent) + 1;
 
         document.getElementById("pendingJobs").textContent =
             Number(document.getElementById("pendingJobs").textContent) + 1;
-
-        nextJobId++;
 
         alert("Job submitted successfully!");
 
