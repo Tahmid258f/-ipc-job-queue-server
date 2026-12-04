@@ -20,10 +20,12 @@ int connectToResultQueue();
 void sendResult(int resultQueueId, const Job &job);
 
 bool executeJob(Job &job, int workerId);
+void runJobWithTimeout(Job &job, int workerId, SharedMemoryData *sharedData, int semid, int index);
 void runWorker(int workerId, SharedMemoryData *sharedData, int semid);
 void displayWorkerJob(const Job &job);
 
 extern volatile sig_atomic_t shutdownRequested;
 void handleShutdownSignal(int signal);
+void handleJobSignal(int signal);
 
 #endif

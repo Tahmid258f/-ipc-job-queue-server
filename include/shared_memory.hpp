@@ -23,6 +23,7 @@ struct WorkerInfo
     int currentJobId;
     int completedJobs;
     int failedJobs;
+    int cancelJobId;
 };
 
 // Shared Memory Structure

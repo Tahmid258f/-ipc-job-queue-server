@@ -145,7 +145,20 @@ function createJobRow(jobId) {
     row.appendChild(makeElement("td", "mono"));
 
     const statusCell = makeElement("td", "");
-    statusCell.appendChild(makeElement("span", "badge"));
+    const statusWrap = makeElement("div", "status-wrap");
+    statusWrap.appendChild(makeElement("span", "badge"));
+    statusCell.appendChild(statusWrap);
+
+    const cancelButton = makeElement("button", "cancel-button");
+    cancelButton.type = "button";
+    cancelButton.textContent = "Cancel";
+    cancelButton.hidden = true;
+    cancelButton.setAttribute("aria-label", "Cancel job " + jobId);
+    cancelButton.addEventListener("click", function () {
+        cancelJob(jobId, cancelButton);
+    });
+    statusWrap.appendChild(cancelButton);
+
     row.appendChild(statusCell);
 
     const resultCell = makeElement("td", "result-cell");
@@ -183,7 +196,7 @@ function displayJobResults(data) {
         const cells = row.cells;
         const priority = priorityNames[job.priority] || job.priority;
         const priorityTag = cells[2].firstChild;
-        const statusTag = cells[4].firstChild;
+        const statusTag = cells[4].querySelector(".badge");
         const resultButton = cells[5].firstChild;
 
         setText(cells[1], job.jobType);
@@ -192,6 +205,14 @@ function displayJobResults(data) {
         setText(cells[3], job.workerPid || "-");
         statusTag.className = "badge badge-" + job.status.toLowerCase();
         setText(statusTag, job.status);
+
+        const cancelButton = cells[4].querySelector(".cancel-button");
+        cancelButton.hidden = job.status !== "RUNNING";
+
+        if (cancelButton.hidden) {
+            cancelButton.disabled = false;
+            cancelButton.textContent = "Cancel";
+        }
         setText(resultButton, job.result || "-");
         resultButton.disabled = !job.result;
 
@@ -210,6 +231,34 @@ function displayJobResults(data) {
             row.remove();
         }
     });
+}
+
+async function cancelJob(jobId, button) {
+    button.disabled = true;
+    button.textContent = "Cancelling...";
+
+    try {
+        const response = await fetch("http://localhost:18080/api/jobs/" + jobId + "/cancel", {
+            method: "POST"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            showMessage(result.message, "error");
+            button.disabled = false;
+            button.textContent = "Cancel";
+            return;
+        }
+
+        showMessage("Cancel sent for job " + jobId + ".", "success");
+        loadDashboardData();
+    }
+    catch (error) {
+        showMessage("Could not reach the web API on port 18080. Start ./bin/web_api and try again.", "error");
+        button.disabled = false;
+        button.textContent = "Cancel";
+    }
 }
 
 // ==================================

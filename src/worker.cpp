@@ -9,6 +9,7 @@
 #include <sstream>
 #include <sys/ipc.h>
 #include <sys/msg.h>
+#include <sys/wait.h>
 #include <cerrno>
 #include <cstdio>
 
@@ -23,6 +24,8 @@
 using namespace std;
 
 volatile sig_atomic_t shutdownRequested = 0;
+volatile sig_atomic_t alarmFired = 0;
+volatile sig_atomic_t cancelSignal = 0;
 
 // Signal Handler
 void handleShutdownSignal(int signal)
@@ -30,6 +33,19 @@ void handleShutdownSignal(int signal)
     if (signal == SIGTERM)
     {
         shutdownRequested = 1;
+    }
+}
+
+void handleJobSignal(int signal)
+{
+    if (signal == SIGALRM)
+    {
+        alarmFired = 1;
+    }
+
+    if (signal == SIGUSR1)
+    {
+        cancelSignal = 1;
     }
 }
 
@@ -335,6 +351,24 @@ bool executeJob(Job &job, int workerId)
             }
             break;
 
+        case SLEEP:
+            if (job.inputNumber < 1 || job.inputNumber > MAX_SLEEP)
+            {
+                result = "Invalid sleep input";
+            }
+            else
+            {
+                unsigned int left = job.inputNumber;
+
+                while (left > 0)
+                {
+                    left = sleep(left);
+                }
+
+                result = "Slept " + to_string(job.inputNumber) + " seconds";
+            }
+            break;
+
         default:
             result = "Unknown job type";
             break;
@@ -344,6 +378,7 @@ bool executeJob(Job &job, int workerId)
         result == "Invalid summation input" ||
         result == "Invalid sorting input" ||
         result == "Invalid Fibonacci input" ||
+        result == "Invalid sleep input" ||
         result == "Unknown job type")
     {
         job.status = FAILED;
@@ -372,6 +407,146 @@ bool executeJob(Job &job, int workerId)
          << " | Result: " << job.result << endl;
 
     return true;
+}
+
+// ==================================
+// RUN JOB IN A CHILD PROCESS
+// ==================================
+bool cancelRequestedFor(SharedMemoryData *sharedData, int semid, int index, int jobId)
+{
+    bool cancel = false;
+
+    if (lockSharedMemory(semid))
+    {
+        if (sharedData->workers[index].cancelJobId == jobId)
+        {
+            cancel = true;
+        }
+
+        sharedData->workers[index].cancelJobId = 0;
+
+        unlockSharedMemory(semid);
+    }
+
+    return cancel;
+}
+
+void runJobWithTimeout(Job &job, int workerId, SharedMemoryData *sharedData, int semid, int index)
+{
+    int fd[2];
+
+    if (pipe(fd) == -1)
+    {
+        executeJob(job, workerId);
+        return;
+    }
+
+    pid_t child = fork();
+
+    if (child == -1)
+    {
+        close(fd[0]);
+        close(fd[1]);
+        executeJob(job, workerId);
+        return;
+    }
+
+    if (child == 0)
+    {
+        close(fd[0]);
+
+        executeJob(job, workerId);
+
+        const char *data = (const char *)&job;
+        size_t sent = 0;
+
+        while (sent < sizeof(Job))
+        {
+            ssize_t n = write(fd[1], data + sent, sizeof(Job) - sent);
+
+            if (n <= 0)
+                break;
+
+            sent += n;
+        }
+
+        close(fd[1]);
+        _exit(0);
+    }
+
+    close(fd[1]);
+
+    alarmFired = 0;
+    alarm(JOB_TIMEOUT);
+
+    Job finished{};
+    char *buffer = (char *)&finished;
+    size_t received = 0;
+    JobStatus stopStatus = FAILED;
+    string stopReason = "";
+
+    while (received < sizeof(Job))
+    {
+        if (alarmFired)
+        {
+            stopStatus = TIMED_OUT;
+            stopReason = "Timed out after " + to_string(JOB_TIMEOUT) + " seconds";
+            break;
+        }
+
+        if (cancelSignal)
+        {
+            cancelSignal = 0;
+
+            if (cancelRequestedFor(sharedData, semid, index, job.jobId))
+            {
+                stopStatus = CANCELLED;
+                stopReason = "Cancelled by user";
+                break;
+            }
+        }
+
+        if (shutdownRequested)
+        {
+            stopReason = "Stopped because the server shut down";
+            break;
+        }
+
+        ssize_t n = read(fd[0], buffer + received, sizeof(Job) - received);
+
+        if (n > 0)
+            received += n;
+        else if (n == -1 && errno == EINTR)
+            continue;
+        else
+            break;
+    }
+
+    alarm(0);
+    close(fd[0]);
+
+    if (received == sizeof(Job))
+    {
+        job = finished;
+        job.workerPid = getpid();
+        waitpid(child, nullptr, 0);
+        return;
+    }
+
+    kill(child, SIGKILL);
+    waitpid(child, nullptr, 0);
+
+    if (stopReason == "")
+        stopReason = "Job process ended without a result";
+
+    job.status = stopStatus;
+    job.workerPid = getpid();
+
+    snprintf(job.result, sizeof(job.result), "%s", stopReason.c_str());
+
+    cout << "Worker " << workerId
+         << " stopped Job ID: " << job.jobId
+         << " | " << job.result << endl;
 }
 
 // ==================================
@@ -410,6 +585,20 @@ void runWorker(
     {
         cerr << "Worker " << workerId
              << ": Failed to configure SIGTERM." << endl;
+        return;
+    }
+
+    struct sigaction jobAction{};
+
+    jobAction.sa_handler = handleJobSignal;
+    sigemptyset(&jobAction.sa_mask);
+    jobAction.sa_flags = 0;
+
+    if (sigaction(SIGALRM, &jobAction, nullptr) == -1 ||
+        sigaction(SIGUSR1, &jobAction, nullptr) == -1)
+    {
+        cerr << "Worker " << workerId
+             << ": Failed to configure job signals." << endl;
         return;
     }
 
@@ -455,6 +644,7 @@ void runWorker(
         sharedData->workers[index].pid = getpid();
         sharedData->workers[index].status = WORKER_IDLE;
         sharedData->workers[index].currentJobId = 0;
+        sharedData->workers[index].cancelJobId = 0;
 
         unlockSharedMemory(semid);
     }
@@ -485,7 +675,7 @@ void runWorker(
             {
                 cerr << "Worker " << workerId
                      << " could not lock Shared Memory." << endl;
-                executeJob(job, workerId);
+                runJobWithTimeout(job, workerId, sharedData, semid, index);
                 sendResult(resultQueueId, job);
                 continue;
             }
@@ -509,11 +699,15 @@ void runWorker(
             }
 
             // Execute Job
-            executeJob(job, workerId);
+            runJobWithTimeout(job, workerId, sharedData, semid, index);
             sendResult(resultQueueId, job);
 
             if (job.status == COMPLETED)
                 writeLog("Worker " + to_string(workerId) + " completed Job " + to_string(job.jobId) + ": " + job.result);
+            else if (job.status == TIMED_OUT)
+                writeLog("Worker " + to_string(workerId) + " stopped Job " + to_string(job.jobId) + ": " + job.result);
+            else if (job.status == CANCELLED)
+                writeLog("Worker " + to_string(workerId) + " cancelled Job " + to_string(job.jobId));
             else
                 writeLog("Worker " + to_string(workerId) + " failed Job " + to_string(job.jobId) + ": " + job.result);
 
@@ -534,7 +728,7 @@ void runWorker(
             {
                 sharedData->workers[index].completedJobs++;
             }
-            else
+            else if (job.status != CANCELLED)
             {
                 sharedData->workers[index].failedJobs++;
             }

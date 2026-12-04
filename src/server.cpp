@@ -241,6 +241,7 @@ void startServer()
         sharedData->workers[i].currentJobId = 0;
         sharedData->workers[i].completedJobs = 0;
         sharedData->workers[i].failedJobs = 0;
+        sharedData->workers[i].cancelJobId = 0;
     }
 
     // Create Semaphore

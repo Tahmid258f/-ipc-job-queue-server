@@ -15,6 +15,7 @@ void displayJobTypes()
     cout << "3. Summation" << endl;
     cout << "4. Sorting" << endl;
     cout << "5. Fibonacci" << endl;
+    cout << "6. Sleep (seconds)" << endl;
 }
 
 // Display available priorities

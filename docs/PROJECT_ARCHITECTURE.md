@@ -102,8 +102,20 @@ Job type mapping:
 | 3 | Summation | 0 or more |
 | 4 | Sorting | list of integers |
 | 5 | Fibonacci | 0 to 44 terms |
+| 6 | Sleep | 1 to 60 seconds |
 
-Job status: PENDING, RUNNING, COMPLETED, FAILED.
+Job status: PENDING, RUNNING, COMPLETED, FAILED, CANCELLED, TIMED_OUT.
+
+### Job Timeout and Cancel
+
+A worker does not run a job itself. It forks a child process for each job, and the child sends the finished Job back through a pipe.
+
+1. The worker calls `alarm(JOB_TIMEOUT)` (10 seconds) and waits on the pipe with `read()`.
+2. If SIGALRM arrives first, the worker kills the child with SIGKILL and the job becomes TIMED_OUT ("Timed out after 10 seconds").
+3. To cancel, the web API (`POST /api/jobs/<id>/cancel`) writes the job ID into `cancelJobId` of that worker in shared memory and sends SIGUSR1 to the worker. The worker checks that `cancelJobId` matches its current job, kills the child and marks the job CANCELLED. Only running jobs can be cancelled.
+4. If SIGTERM arrives during a job (server shutdown), the child is killed and the job is marked FAILED.
+
+The signal handlers set flags only. They are installed without `SA_RESTART`, so `read()` returns `EINTR` and the worker checks the flags. The Sleep job type exists so this can be shown: Sleep 3 completes, Sleep 20 times out.
 
 Job IDs are `(client PID % 100000) * 1000 + counter`, so they stay below 100 million.
 
@@ -184,6 +196,8 @@ Shared memory structure:
         WorkerStatus status;   // WORKER_IDLE or WORKER_BUSY
         int currentJobId;
         int completedJobs;
+        int failedJobs;
+        int cancelJobId;       // set by the web API to cancel a running job
     };
 
     struct SharedMemoryData
@@ -222,7 +236,7 @@ The shutdown sequence:
 
 1. Server receives SIGINT (Ctrl+C). The handler only sets a flag.
 2. Server sends SIGTERM to all workers.
-3. Each worker finishes its current job and exits.
+3. Each worker stops its current job (the job's child process is killed and the job is marked FAILED) and exits.
 4. Server reaps child processes using waitpid() and reports each exit status.
 5. Jobs still waiting in the Job Queue are listed and logged as not run.
 6. Shared memory is detached and removed.

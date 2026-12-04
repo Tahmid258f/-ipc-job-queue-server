@@ -21,6 +21,7 @@
 #include "logger.hpp"
 #include "shared_memory.hpp"
 #include "semaphore.hpp"
+#include "cancel_job.hpp"
 
 int getQueueId()
 {
@@ -68,6 +69,8 @@ std::string jobStatusName(int status)
     if (status == RUNNING) return "RUNNING";
     if (status == COMPLETED) return "COMPLETED";
     if (status == FAILED) return "FAILED";
+    if (status == CANCELLED) return "CANCELLED";
+    if (status == TIMED_OUT) return "TIMEOUT";
     return "UNKNOWN";
 }
 
@@ -201,6 +204,26 @@ int main()
         crow::json::wvalue response;
         response["message"] = "Job submitted successfully";
         response["jobId"] = job.jobId;
+
+        return crow::response(200, response);
+    });
+
+    CROW_ROUTE(app, "/api/jobs/<int>/cancel").methods(crow::HTTPMethod::POST)
+    ([](int jobId)
+    {
+        int result = cancelRunningJob(jobId);
+
+        if (result == CANCEL_NO_SERVER)
+            return sendError(503, "Job server is not running");
+
+        if (result == CANCEL_NOT_RUNNING)
+            return sendError(409, "Job " + std::to_string(jobId) + " is not running");
+
+        writeLog("Web API asked to cancel Job " + std::to_string(jobId));
+
+        crow::json::wvalue response;
+        response["message"] = "Cancel sent to the worker";
+        response["jobId"] = jobId;
 
         return crow::response(200, response);
     });

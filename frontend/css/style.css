@@ -458,9 +458,37 @@ tbody tr:hover {
     color: var(--warn);
 }
 
-.badge-failed {
+.badge-failed,
+.badge-timeout {
     background: var(--bad-bg);
     color: var(--bad);
+}
+
+.status-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cancel-button {
+    padding: 2px 10px;
+    background: none;
+    border: 1px solid var(--input-line);
+    border-radius: 999px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cancel-button:hover {
+    background: var(--bad-bg);
+    border-color: var(--bad);
+    color: var(--bad);
+}
+
+.cancel-button:disabled {
+    background: none;
+    border-color: var(--line);
 }
 
 .priority-high {

@@ -3,7 +3,8 @@ const jobTypes = {
     2: { name: "Prime Check", hint: "A whole number 0 or greater", example: "97" },
     3: { name: "Summation", hint: "Adds 1 to N. A whole number 0 or greater", example: "100" },
     4: { name: "Sorting", hint: "Whole numbers separated by spaces", example: "9 3 7 1" },
-    5: { name: "Fibonacci", hint: "Number of terms, from 0 to 44", example: "10", max: 44, unit: " terms" }
+    5: { name: "Fibonacci", hint: "Number of terms, from 0 to 44", example: "10", max: 44, unit: " terms" },
+    6: { name: "Sleep", hint: "Seconds to wait, from 1 to 60. Jobs longer than 10 seconds time out", example: "3", min: 1, max: 60, unit: " seconds" }
 };
 
 const SORTING = 4;
@@ -59,10 +60,11 @@ function checkInput(jobType, text) {
         return "Enter a whole number 0 or greater";
     }
 
-    const max = jobTypes[jobType].max;
+    const type = jobTypes[jobType];
+    const min = type.min || 0;
 
-    if (max !== undefined && Number(text) > max) {
-        return jobTypes[jobType].name + " accepts 0 to " + max + (jobTypes[jobType].unit || "");
+    if (type.max !== undefined && (Number(text) > type.max || Number(text) < min)) {
+        return type.name + " accepts " + min + " to " + type.max + (type.unit || "");
     }
 
     return "";
@@ -178,7 +180,7 @@ async function updateLogs() {
                 line.textContent = text;
             }
 
-            if (text.includes("failed") || text.includes("crashed") || text.includes("terminated")) {
+            if (text.includes("failed") || text.includes("crashed") || text.includes("terminated") || text.includes("Timed out")) {
                 line.className = "log-fail";
             }
 

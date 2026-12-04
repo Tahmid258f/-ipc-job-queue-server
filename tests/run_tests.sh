@@ -92,6 +92,8 @@ else
     checkResult two_clients_get_own_results no
 fi
 
+runTest test_job_timeout
+
 kill -INT $SERVER_PID
 wait $SERVER_PID
 
