@@ -8,6 +8,8 @@
 #include <csignal>
 #include <cerrno>
 #include <cstdio>
+#include <vector>
+#include <sys/time.h>
 
 #include "server.hpp"
 #include "worker.hpp"
@@ -16,11 +18,14 @@
 #include "semaphore.hpp"
 #include "cleanup.hpp"
 #include "logger.hpp"
+#include "job_manager.hpp"
 
 using namespace std;
 
 // Global server shutdown flag
 volatile sig_atomic_t serverShutdownRequested = 0;
+
+volatile sig_atomic_t agingTick = 0;
 
 // SIGINT handler
 void handleServerShutdown(int signal)
@@ -28,6 +33,63 @@ void handleServerShutdown(int signal)
     if (signal == SIGINT)
     {
         serverShutdownRequested = 1;
+    }
+
+    if (signal == SIGALRM)
+    {
+        agingTick = 1;
+    }
+}
+
+void setAgingTimer(int milliseconds)
+{
+    struct itimerval timer{};
+
+    timer.it_value.tv_sec = milliseconds / 1000;
+    timer.it_value.tv_usec = (milliseconds % 1000) * 1000;
+    timer.it_interval = timer.it_value;
+
+    setitimer(ITIMER_REAL, &timer, nullptr);
+}
+
+void ageWaitingJobs(int queueId)
+{
+    long long now = currentTimeMs();
+
+    for (long level = MEDIUM; level <= LOW; level++)
+    {
+        vector<JobMessage> waiting;
+        JobMessage message{};
+
+        while (msgrcv(queueId, &message, sizeof(Job), level, IPC_NOWAIT) != -1)
+        {
+            waiting.push_back(message);
+        }
+
+        for (JobMessage &job : waiting)
+        {
+            long target = job.job.priority - (now - job.job.submitMs) / AGING_MS;
+
+            if (target < HIGH)
+                target = HIGH;
+
+            if (target < job.mtype)
+            {
+                writeLog("Aging moved Job " + to_string(job.job.jobId) + " from " +
+                         priorityName(job.mtype) + " to " + priorityName(target));
+
+                job.mtype = target;
+            }
+
+            while (msgsnd(queueId, &job, sizeof(Job), 0) == -1)
+            {
+                if (errno != EINTR)
+                {
+                    perror("Aging could not put a job back");
+                    break;
+                }
+            }
+        }
     }
 }
 
@@ -173,7 +235,8 @@ void startServer()
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
-    if (sigaction(SIGINT, &sa, nullptr) == -1)
+    if (sigaction(SIGINT, &sa, nullptr) == -1 ||
+        sigaction(SIGALRM, &sa, nullptr) == -1)
     {
         perror("Failed to register Server signal handler");
         return;
@@ -233,6 +296,7 @@ void startServer()
     sharedData->jobCount = 0;
     sharedData->raceCounter = 0;
     sharedData->raceReady = 0;
+    sharedData->schedulerMode = SCHEDULER_PRIORITY;
 
     // Initialize Worker Information
     for (int i = 0; i < MAX_WORKERS; i++)
@@ -292,6 +356,8 @@ void startServer()
     bool shutdownSent = false;
     int terminatedWorkers = 0;
 
+    setAgingTimer(500);
+
     // Wait for SIGINT, then stop and collect all workers
     while (terminatedWorkers < workerCount)
     {
@@ -310,6 +376,7 @@ void startServer()
             }
 
             shutdownSent = true;
+            setAgingTimer(0);
         }
 
         int status;
@@ -318,7 +385,17 @@ void startServer()
         if (result == -1)
         {
             if (errno == EINTR)
+            {
+                if (agingTick)
+                {
+                    agingTick = 0;
+
+                    if (sharedData->schedulerMode == SCHEDULER_AGING && !serverShutdownRequested)
+                        ageWaitingJobs(queueId);
+                }
+
                 continue;
+            }
 
             perror("waitpid failed");
             break;

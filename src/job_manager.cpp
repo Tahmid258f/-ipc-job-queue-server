@@ -1,6 +1,7 @@
 #include <iostream>
 #include <sstream>
 #include <unistd.h>
+#include <sys/time.h>
 
 #include "job_manager.hpp"
 
@@ -80,6 +81,14 @@ string jobTypeName(int type)
     if (type == SLEEP) return "Sleep";
     if (type == COUNT) return "Count";
     return "Unknown";
+}
+
+long long currentTimeMs()
+{
+    struct timeval now;
+    gettimeofday(&now, nullptr);
+
+    return (long long)now.tv_sec * 1000 + now.tv_usec / 1000;
 }
 
 string priorityName(int priority)

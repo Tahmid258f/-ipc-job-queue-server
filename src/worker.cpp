@@ -10,6 +10,7 @@
 #include <sys/ipc.h>
 #include <sys/msg.h>
 #include <sys/wait.h>
+#include <sys/resource.h>
 #include <cerrno>
 #include <cstdio>
 #include <ctime>
@@ -233,14 +234,22 @@ void sendResult(int resultQueueId, const Job &job)
 bool receiveJob(int queueId, Job &job)
 {
     JobMessage message{};
+    ssize_t received = -1;
 
-    ssize_t received = msgrcv(
-        queueId,
-        &message,
-        sizeof(Job),
-        -3,
-        IPC_NOWAIT
-    );
+    if (workerShared != nullptr && workerShared->schedulerMode == SCHEDULER_FIFO)
+    {
+        received = msgrcv(queueId, &message, sizeof(Job), 0, IPC_NOWAIT);
+    }
+    else
+    {
+        for (long type = HIGH; type <= LOW && received == -1; type++)
+        {
+            received = msgrcv(queueId, &message, sizeof(Job), type, IPC_NOWAIT);
+
+            if (received == -1 && errno != ENOMSG)
+                break;
+        }
+    }
 
     if (received == -1)
     {
@@ -581,16 +590,22 @@ void runJobWithTimeout(Job &job, int workerId, SharedMemoryData *sharedData, int
     alarm(0);
     close(fd[0]);
 
+    struct rusage usage{};
+
     if (received == sizeof(Job))
     {
         job = finished;
         job.workerPid = getpid();
-        waitpid(child, nullptr, 0);
+        wait4(child, nullptr, 0, &usage);
+        job.cpuUs = usage.ru_utime.tv_sec * 1000000 + usage.ru_utime.tv_usec +
+                    usage.ru_stime.tv_sec * 1000000 + usage.ru_stime.tv_usec;
         return;
     }
 
     kill(child, SIGKILL);
-    waitpid(child, nullptr, 0);
+    wait4(child, nullptr, 0, &usage);
+    job.cpuUs = usage.ru_utime.tv_sec * 1000000 + usage.ru_utime.tv_usec +
+                usage.ru_stime.tv_sec * 1000000 + usage.ru_stime.tv_usec;
 
     if (stopReason == "")
         stopReason = "Job process ended without a result";
@@ -727,6 +742,7 @@ void runWorker(
 
             job.status = RUNNING;
             job.workerPid = getpid();
+            job.startMs = currentTimeMs();
 
             // Lock Shared Memory
             if (!lockSharedMemory(semid))
@@ -734,6 +750,7 @@ void runWorker(
                 cerr << "Worker " << workerId
                      << " could not lock Shared Memory." << endl;
                 runJobWithTimeout(job, workerId, sharedData, semid, index);
+                job.endMs = currentTimeMs();
                 sendResult(resultQueueId, job);
                 continue;
             }
@@ -758,6 +775,7 @@ void runWorker(
 
             // Execute Job
             runJobWithTimeout(job, workerId, sharedData, semid, index);
+            job.endMs = currentTimeMs();
             sendResult(resultQueueId, job);
 
             if (job.status == COMPLETED)

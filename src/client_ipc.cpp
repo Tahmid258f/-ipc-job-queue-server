@@ -6,6 +6,7 @@
 
 #include "client_ipc.hpp"
 #include "ipc_config.hpp"
+#include "job_manager.hpp"
 
 using namespace std;
 
@@ -45,6 +46,7 @@ bool submitJob(int queueId, const Job &job)
 
     // Copy job information
     message.job = job;
+    message.job.submitMs = currentTimeMs();
 
     // Send job to message queue
     if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) == -1)

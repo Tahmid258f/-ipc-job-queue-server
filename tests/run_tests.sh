@@ -94,6 +94,7 @@ fi
 
 runTest test_job_timeout
 runTest test_race
+runTest test_scheduler
 
 kill -INT $SERVER_PID
 wait $SERVER_PID

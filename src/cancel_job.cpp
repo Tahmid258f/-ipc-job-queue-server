@@ -4,27 +4,15 @@
 #include <sys/sem.h>
 
 #include "cancel_job.hpp"
-#include "shared_memory.hpp"
+#include "shared_access.hpp"
 #include "semaphore.hpp"
-#include "ipc_config.hpp"
 
 int cancelRunningJob(int jobId)
 {
-    key_t shmKey = ftok(IPC_KEY_PATH, 'S');
-    key_t semKey = ftok(IPC_KEY_PATH, 'M');
+    int semid;
+    SharedMemoryData *sharedData = openSharedMemory(semid);
 
-    if (shmKey == -1 || semKey == -1)
-        return CANCEL_NO_SERVER;
-
-    int shmid = shmget(shmKey, sizeof(SharedMemoryData), 0);
-    int semid = semget(semKey, 1, 0);
-
-    if (shmid == -1 || semid == -1)
-        return CANCEL_NO_SERVER;
-
-    SharedMemoryData *sharedData = (SharedMemoryData *)shmat(shmid, nullptr, 0);
-
-    if (sharedData == (void *)-1)
+    if (sharedData == nullptr)
         return CANCEL_NO_SERVER;
 
     if (!lockSharedMemory(semid))

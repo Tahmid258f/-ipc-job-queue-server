@@ -14,6 +14,13 @@ enum WorkerStatus
     WORKER_BUSY
 };
 
+enum SchedulerMode
+{
+    SCHEDULER_PRIORITY,
+    SCHEDULER_FIFO,
+    SCHEDULER_AGING
+};
+
 // Worker Information
 struct WorkerInfo
 {
@@ -36,6 +43,8 @@ struct SharedMemoryData
 
     int raceCounter;
     int raceReady;
+
+    int schedulerMode;
 };
 
 int createSharedMemory();

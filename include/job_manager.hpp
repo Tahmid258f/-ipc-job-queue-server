@@ -15,6 +15,8 @@ std::string jobProblem(const Job &job);
 std::string jobTypeName(int type);
 std::string priorityName(int priority);
 
+long long currentTimeMs();
+
 // Create a new job
 Job createJob(int clientId, JobType type,
               JobPriority priority, int inputNumber);

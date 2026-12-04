@@ -17,6 +17,7 @@
         <nav aria-label="Sections">
             <a class="active" href="#dashboard" aria-current="true">Dashboard</a>
             <a href="#worker-status">Workers</a>
+            <a href="#scheduling">Scheduling</a>
             <a href="#race">Race Demo</a>
             <a href="#submit">Submit Job</a>
             <a href="#jobs">Jobs</a>
@@ -63,6 +64,82 @@
             <h2>Workers</h2>
 
             <div id="worker-list" class="worker-grid">
+            </div>
+
+        </section>
+
+        <section class="panel" id="scheduling">
+
+            <h2>Scheduling</h2>
+
+            <div class="scheduler-row">
+                <div class="form-group scheduler-choice">
+                    <label for="schedulerMode">Algorithm</label>
+                    <select id="schedulerMode" aria-describedby="schedulerHint">
+                        <option value="priority">Priority</option>
+                        <option value="fifo">FIFO</option>
+                        <option value="aging">Priority with aging</option>
+                    </select>
+                    <p class="field-hint" id="schedulerHint">High jobs first, then Normal, then Low</p>
+                </div>
+
+                <div class="metric-row" aria-label="Performance of finished jobs">
+                    <div class="metric">
+                        <p class="summary-label">Throughput</p>
+                        <p class="metric-value" id="metricThroughput">-</p>
+                        <p class="metric-note">jobs in the last minute</p>
+                    </div>
+                    <div class="metric">
+                        <p class="summary-label">Average wait</p>
+                        <p class="metric-value" id="metricWait">-</p>
+                        <p class="metric-note" id="metricWaitByPriority">submit to start</p>
+                    </div>
+                    <div class="metric">
+                        <p class="summary-label">Average turnaround</p>
+                        <p class="metric-value" id="metricTurnaround">-</p>
+                        <p class="metric-note">submit to finish</p>
+                    </div>
+                    <div class="metric">
+                        <p class="summary-label">Average CPU time</p>
+                        <p class="metric-value" id="metricCpu">-</p>
+                        <p class="metric-note">per job, from wait4()</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="sub-heading">Compare algorithms</h3>
+
+            <p class="panel-note">
+                Sends 4 Low jobs, then 4 High jobs every second for 6 seconds (28 Sleep 1 jobs).
+                Choose an algorithm above, run the workload, then switch and run it again.
+            </p>
+
+            <p class="queue-warning" id="queueWarning" hidden></p>
+
+            <div class="race-actions">
+                <button type="button" id="runWorkload">Run test workload</button>
+                <p class="form-message" id="workloadMessage" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="table-wrap" tabindex="0" aria-label="Algorithm comparison">
+                <table class="compare-table">
+                    <caption class="visually-hidden">Waiting time of the test workload for each algorithm</caption>
+                    <thead>
+                        <tr>
+                            <th>Algorithm</th>
+                            <th>High jobs, average wait</th>
+                            <th>Low jobs, average wait</th>
+                            <th>Low jobs, longest wait</th>
+                            <th>All jobs, average wait</th>
+                            <th>Finished in</th>
+                        </tr>
+                    </thead>
+                    <tbody id="compareResults">
+                        <tr class="empty-row">
+                            <td colspan="6">No runs yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
 
         </section>
@@ -156,13 +233,15 @@
                                 <th>Priority</th>
                                 <th>Worker</th>
                                 <th>Status</th>
+                                <th>Wait</th>
+                                <th>CPU</th>
                                 <th>Result</th>
                             </tr>
                         </thead>
 
                         <tbody id="job-results">
                             <tr class="empty-row">
-                                <td colspan="6">No jobs yet. Submit one to see it here.</td>
+                                <td colspan="8">No jobs yet. Submit one to see it here.</td>
                             </tr>
                         </tbody>
                     </table>

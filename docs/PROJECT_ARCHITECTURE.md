@@ -77,6 +77,11 @@ Every System V message structure must begin with long mtype. The same structures
         char result[256];
 
         int workerPid;
+
+        long long submitMs;    // set when the job is sent
+        long long startMs;     // set when a worker takes it
+        long long endMs;       // set when it finishes
+        int cpuUs;             // CPU time of the job's child process
     };
 
     struct JobMessage
@@ -91,7 +96,7 @@ Priority mapping (Job Queue mtype):
 - 2 = Medium
 - 3 = Low
 
-Workers call `msgrcv(..., -3, ...)`, which always takes the lowest mtype first, so High jobs run before Medium and Low jobs.
+Which job a worker takes next depends on the scheduler (see Scheduling).
 
 Job type mapping:
 
@@ -117,6 +122,30 @@ A worker does not run a job itself. It forks a child process for each job, and t
 4. If SIGTERM arrives during a job (server shutdown), the child is killed and the job is marked FAILED.
 
 The signal handlers set flags only. They are installed without `SA_RESTART`, so `read()` returns `EINTR` and the worker checks the flags. The Sleep job type exists so this can be shown: Sleep 3 completes, Sleep 20 times out.
+
+### Scheduling
+
+`schedulerMode` in shared memory picks the algorithm. Workers read it before every receive, and the web page changes it with `POST /api/scheduler` (`{"mode": "priority" | "fifo" | "aging"}`). Each change is logged.
+
+| Mode | How a worker picks the next job |
+|---|---|
+| Priority (default) | `msgrcv` with type 1, then 2, then 3: High first |
+| FIFO | `msgrcv` with type 0: the oldest job, whatever its priority |
+| Priority with aging | Same as Priority, but every 500 ms the server moves jobs that waited too long up one level (one level per `AGING_MS`, 1 second) and logs "Aging moved Job X from Low to Normal" |
+
+The server's aging tick uses `setitimer` and SIGALRM. The handler only sets a flag; `waitpid` in the supervisor loop returns `EINTR` and the server ages the queue.
+
+Metrics (`GET /api/dashboard`, `metrics`): throughput (jobs finished in the last minute), average wait (start - submit), average turnaround (end - submit), wait per priority and average CPU time. CPU time comes from `wait4()` on the job's child process (user + system time).
+
+The "Compare algorithms" card sends a fixed workload with `POST /api/workload`: 4 Low Sleep 1 jobs, then 4 High Sleep 1 jobs every second for 6 seconds. Result on Ubuntu:
+
+| Algorithm | High, average wait | Low, average wait | Low, longest wait |
+|---|---|---|---|
+| FIFO | 2.38 s | 0.26 s | 1.01 s |
+| Priority | 1.32 s | 6.54 s | 9.06 s |
+| Priority with aging | 1.71 s | 4.30 s | 5.04 s |
+
+Priority makes Low jobs wait until the High jobs stop (starvation). Aging limits that wait. On macOS the message queue holds only 3 jobs, so the comparison only works on Ubuntu (28 jobs).
 
 Job IDs are `(client PID % 100000) * 1000 + counter`, so they stay below 100 million.
 
@@ -208,6 +237,7 @@ Shared memory structure:
         WorkerInfo workers[MAX_WORKERS]; // 3
         int raceCounter;                // shared counter for the race demo
         int raceReady;                  // how many Count jobs have started
+        int schedulerMode;              // SCHEDULER_PRIORITY, SCHEDULER_FIFO or SCHEDULER_AGING
     };
 
 ### Race Condition Demo
@@ -283,7 +313,7 @@ Testing should cover:
 - IPC cleanup.
 - Worker process termination.
 
-Run all tests with `make test` (stop the server first). It runs 16 checks: the unit tests, the queue tests, and server tests with a real server, two clients at the same time, graceful shutdown and IPC cleanup.
+Run all tests with `make test` (stop the server first). It runs 19 checks: the unit tests, the queue tests, and server tests with a real server, two clients at the same time, graceful shutdown and IPC cleanup.
 
 ### 13. Important Development Rules
 

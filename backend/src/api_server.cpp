@@ -23,6 +23,7 @@
 #include "semaphore.hpp"
 #include "cancel_job.hpp"
 #include "race_demo.hpp"
+#include "shared_access.hpp"
 
 int getQueueId()
 {
@@ -114,6 +115,55 @@ bool readSharedMemory(SharedMemoryData &copy)
         copy.jobCount = MAX_SHARED_JOBS;
 
     return true;
+}
+
+bool sendWorkloadJob(int queueId, Job job, long long arrivalMs)
+{
+    JobMessage message{};
+    message.mtype = job.priority;
+    message.job = job;
+    message.job.submitMs = arrivalMs;
+
+    for (int i = 0; i < 600; i++)
+    {
+        if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) != -1)
+            return true;
+
+        if (errno != EAGAIN)
+            return false;
+
+        usleep(50000);
+    }
+
+    return false;
+}
+
+void submitWorkload(std::vector<Job> jobs, long long startMs)
+{
+    int queueId = getQueueId();
+
+    if (queueId == -1)
+        return;
+
+    for (int i = 0; i < 4; i++)
+    {
+        sendWorkloadJob(queueId, jobs[i], startMs);
+    }
+
+    for (int batch = 0; batch < 6; batch++)
+    {
+        long long arrivalMs = startMs + batch * 1000;
+
+        while (currentTimeMs() < arrivalMs)
+        {
+            usleep(10000);
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            sendWorkloadJob(queueId, jobs[4 + batch * 4 + i], arrivalMs);
+        }
+    }
 }
 
 crow::response sendError(int code, std::string message)
@@ -263,6 +313,62 @@ int main()
         return crow::response(200, response);
     });
 
+    CROW_ROUTE(app, "/api/scheduler").methods(crow::HTTPMethod::POST)
+    ([](const crow::request &request)
+    {
+        auto data = crow::json::load(request.body);
+
+        if (!data || !data.has("mode"))
+            return sendError(400, "Send mode: priority, fifo or aging");
+
+        std::string name = data["mode"].s();
+        int mode = -1;
+
+        if (name == "priority") mode = SCHEDULER_PRIORITY;
+        if (name == "fifo") mode = SCHEDULER_FIFO;
+        if (name == "aging") mode = SCHEDULER_AGING;
+
+        if (mode == -1)
+            return sendError(400, "Mode must be priority, fifo or aging");
+
+        if (!setSchedulerMode(mode))
+            return sendError(503, "Job server is not running");
+
+        writeLog("Web API changed the scheduler to " + name);
+
+        crow::json::wvalue response;
+        response["mode"] = name;
+
+        return crow::response(200, response);
+    });
+
+    CROW_ROUTE(app, "/api/workload").methods(crow::HTTPMethod::POST)
+    ([]()
+    {
+        SharedMemoryData copy;
+
+        if (getQueueId() == -1 || !readSharedMemory(copy))
+            return sendError(503, "Job server is not running");
+
+        std::vector<Job> jobs;
+        crow::json::wvalue response;
+
+        for (int i = 0; i < 28; i++)
+        {
+            Job job = createJob(getpid(), SLEEP, i < 4 ? LOW : HIGH, 1);
+            jobs.push_back(job);
+            response["jobIds"][i] = job.jobId;
+        }
+
+        std::thread(submitWorkload, jobs, currentTimeMs()).detach();
+
+        writeLog("Web API started the scheduling workload (" + schedulerName(copy.schedulerMode) + ")");
+
+        response["mode"] = schedulerName(copy.schedulerMode);
+
+        return crow::response(200, response);
+    });
+
     CROW_ROUTE(app, "/api/results")
     ([]()
     {
@@ -306,8 +412,15 @@ int main()
         struct msqid_ds queueInfo;
         int queueId = getQueueId();
 
+        int queueCapacity = 0;
+
         if (queueId != -1 && msgctl(queueId, IPC_STAT, &queueInfo) == 0)
+        {
             queued = queueInfo.msg_qnum;
+            queueCapacity = queueInfo.msg_qbytes / sizeof(Job);
+        }
+
+        response["queueCapacity"] = queueCapacity;
 
         for (int i = 0; i < MAX_WORKERS; i++)
         {
@@ -332,6 +445,57 @@ int main()
         response["summary"]["completed"] = completed;
         response["summary"]["failed"] = failed;
 
+        response["scheduler"] = schedulerName(copy.schedulerMode);
+
+        long long now = currentTimeMs();
+        long long waitSum = 0;
+        long long turnaroundSum = 0;
+        long long cpuSum = 0;
+        int finished = 0;
+        int lastMinute = 0;
+        long long waitByPriority[4] = {0, 0, 0, 0};
+        int countByPriority[4] = {0, 0, 0, 0};
+
+        for (int i = 0; i < copy.jobCount; i++)
+        {
+            Job &job = copy.jobs[i];
+
+            if (job.status != COMPLETED || job.submitMs == 0 || job.startMs == 0 || job.endMs == 0)
+                continue;
+
+            long long wait = job.startMs - job.submitMs;
+
+            waitSum += wait;
+            turnaroundSum += job.endMs - job.submitMs;
+            cpuSum += job.cpuUs;
+            finished++;
+
+            if (job.priority >= HIGH && job.priority <= LOW)
+            {
+                waitByPriority[job.priority] += wait;
+                countByPriority[job.priority]++;
+            }
+
+            if (now - job.endMs <= 60000)
+                lastMinute++;
+        }
+
+        response["metrics"]["finished"] = finished;
+        response["metrics"]["throughput"] = lastMinute;
+        response["metrics"]["avgWaitMs"] = finished > 0 ? (double)waitSum / finished : 0.0;
+        response["metrics"]["avgTurnaroundMs"] = finished > 0 ? (double)turnaroundSum / finished : 0.0;
+        response["metrics"]["avgCpuUs"] = finished > 0 ? (double)cpuSum / finished : 0.0;
+
+        const char *priorityKeys[] = { "", "high", "normal", "low" };
+
+        for (int p = HIGH; p <= LOW; p++)
+        {
+            if (countByPriority[p] > 0)
+                response["metrics"]["waitByPriority"][priorityKeys[p]] = (double)waitByPriority[p] / countByPriority[p];
+            else
+                response["metrics"]["waitByPriority"][priorityKeys[p]] = nullptr;
+        }
+
         response["race"]["counter"] = copy.raceCounter;
         response["race"]["expected"] = COUNT_TIMES * MAX_WORKERS;
 
@@ -348,6 +512,10 @@ int main()
             response["jobs"][count]["status"] = jobStatusName(job.status);
             response["jobs"][count]["workerPid"] = job.workerPid;
             response["jobs"][count]["result"] = job.result;
+            response["jobs"][count]["submitMs"] = (double)job.submitMs;
+            response["jobs"][count]["startMs"] = (double)job.startMs;
+            response["jobs"][count]["endMs"] = (double)job.endMs;
+            response["jobs"][count]["cpuUs"] = job.cpuUs;
             count++;
         }
 

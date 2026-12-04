@@ -506,6 +506,91 @@ tbody tr:hover {
     margin: -8px 0 18px;
 }
 
+.scheduler-row {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+    margin-bottom: 24px;
+}
+
+.metric-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.metric {
+    background: var(--well);
+    padding: 12px 14px;
+}
+
+.metric-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-note {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.sub-heading {
+    font-size: 16px;
+    margin-bottom: 14px;
+}
+
+.queue-warning {
+    color: var(--warn);
+    background: var(--warn-bg);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    max-width: 80ch;
+    font-size: 14px;
+}
+
+.race-actions .form-message {
+    margin: 0;
+    align-self: center;
+}
+
+.compare-table th,
+.compare-table td {
+    white-space: nowrap;
+}
+
+.bar-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 150px;
+}
+
+.bar-track {
+    flex: 1;
+    height: 8px;
+}
+
+.bar {
+    display: block;
+    height: 8px;
+    background: var(--input-line);
+    border-radius: 0 4px 4px 0;
+}
+
+.bar-label {
+    min-width: 58px;
+    text-align: right;
+    font-size: 14px;
+}
+
 .race-actions {
     display: flex;
     flex-wrap: wrap;
@@ -661,6 +746,10 @@ button.secondary:disabled {
 }
 
 @media (max-width: 900px) {
+    .scheduler-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .summary {
         grid-template-columns: repeat(2, 1fr);
     }

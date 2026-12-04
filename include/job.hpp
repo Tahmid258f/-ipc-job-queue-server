@@ -25,6 +25,7 @@ enum JobPriority
 #define MAX_SLEEP 60
 #define JOB_TIMEOUT 10
 #define COUNT_TIMES 200000
+#define AGING_MS 1000
 
 // Job types
 enum JobType
@@ -54,6 +55,11 @@ struct Job
     char result[256];
 
     int workerPid;
+
+    long long submitMs;
+    long long startMs;
+    long long endMs;
+    int cpuUs;
 };
 
 // System V message structure

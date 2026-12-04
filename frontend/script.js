@@ -17,6 +17,7 @@ async function loadDashboardData() {
         displayWorkers(data);
         displayJobResults(data);
         displayRace(data);
+        displayScheduling(data);
     }
     catch (error) {
         console.error("Dashboard loading error:", error);
@@ -166,6 +167,9 @@ function createJobRow(jobId) {
 
     row.appendChild(statusCell);
 
+    row.appendChild(makeElement("td", "mono"));
+    row.appendChild(makeElement("td", "mono"));
+
     const resultCell = makeElement("td", "result-cell");
     const resultButton = makeElement("button", "result-text mono");
     resultButton.type = "button";
@@ -202,7 +206,7 @@ function displayJobResults(data) {
         const priority = priorityNames[job.priority] || job.priority;
         const priorityTag = cells[2].firstChild;
         const statusTag = cells[4].querySelector(".badge");
-        const resultButton = cells[5].firstChild;
+        const resultButton = cells[7].firstChild;
 
         setText(cells[1], job.jobType);
         priorityTag.className = "priority priority-" + String(priority).toLowerCase();
@@ -218,6 +222,8 @@ function displayJobResults(data) {
             cancelButton.disabled = false;
             cancelButton.textContent = "Cancel";
         }
+        setText(cells[5], job.startMs > 0 && job.submitMs > 0 ? formatSeconds(job.startMs - job.submitMs) : "-");
+        setText(cells[6], job.endMs > 0 ? formatCpu(job.cpuUs) : "-");
         setText(resultButton, job.result || "-");
         resultButton.disabled = !job.result;
 
@@ -352,6 +358,218 @@ document.getElementById("raceLock").addEventListener("click", function () {
 document.getElementById("raceNoLock").addEventListener("click", function () {
     startRace(false);
 });
+
+// ==================================
+// SCHEDULING AND METRICS
+// ==================================
+
+const schedulerNames = { priority: "Priority", fifo: "FIFO", aging: "Priority with aging" };
+const schedulerHints = {
+    priority: "High jobs first, then Normal, then Low",
+    fifo: "Jobs run in the order they arrived",
+    aging: "Priority, but a waiting job moves up one level every second"
+};
+
+const schedulerSelect = document.getElementById("schedulerMode");
+const workloadMessage = document.getElementById("workloadMessage");
+const compareRows = {};
+let workloadRun = null;
+
+function formatSeconds(ms) {
+    return (ms / 1000).toFixed(2) + " s";
+}
+
+function formatCpu(us) {
+    return (us / 1000).toFixed(2) + " ms";
+}
+
+function average(values) {
+    if (values.length === 0) {
+        return 0;
+    }
+
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function showSchedulerHint(mode) {
+    setText(document.getElementById("schedulerHint"), schedulerHints[mode]);
+}
+
+function displayScheduling(data) {
+    if (document.activeElement !== schedulerSelect && workloadRun === null) {
+        schedulerSelect.value = data.scheduler;
+        showSchedulerHint(data.scheduler);
+    }
+
+    const metrics = data.metrics;
+    const byPriority = metrics.waitByPriority;
+    const parts = [];
+
+    if (byPriority.high !== null) parts.push("High " + formatSeconds(byPriority.high));
+    if (byPriority.normal !== null) parts.push("Normal " + formatSeconds(byPriority.normal));
+    if (byPriority.low !== null) parts.push("Low " + formatSeconds(byPriority.low));
+
+    setText(document.getElementById("metricThroughput"), metrics.throughput);
+    setText(document.getElementById("metricWait"), metrics.finished > 0 ? formatSeconds(metrics.avgWaitMs) : "-");
+    setText(document.getElementById("metricWaitByPriority"), parts.length > 0 ? parts.join(" · ") : "submit to start");
+    setText(document.getElementById("metricTurnaround"), metrics.finished > 0 ? formatSeconds(metrics.avgTurnaroundMs) : "-");
+    setText(document.getElementById("metricCpu"), metrics.finished > 0 ? formatCpu(metrics.avgCpuUs) : "-");
+
+    const warning = document.getElementById("queueWarning");
+
+    if (data.queueCapacity > 0 && data.queueCapacity < 28) {
+        warning.hidden = false;
+        setText(warning, "This system's message queue holds only " + data.queueCapacity +
+            " jobs, so most of the workload waits outside the queue and every algorithm looks like FIFO. " +
+            "Run the comparison on Ubuntu, where the queue holds 28 jobs.");
+    }
+    else {
+        warning.hidden = true;
+    }
+
+    checkWorkload(data);
+}
+
+async function changeScheduler() {
+    const mode = schedulerSelect.value;
+    showSchedulerHint(mode);
+
+    try {
+        const response = await fetch("http://localhost:18080/api/scheduler", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ mode: mode })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            showWorkloadMessage(result.message, "error");
+        }
+    }
+    catch (error) {
+        showWorkloadMessage("Could not reach the web API on port 18080", "error");
+    }
+}
+
+function showWorkloadMessage(message, kind) {
+    workloadMessage.textContent = message;
+    workloadMessage.className = "form-message " + kind;
+}
+
+async function runWorkload() {
+    const button = document.getElementById("runWorkload");
+    button.disabled = true;
+    schedulerSelect.disabled = true;
+    showWorkloadMessage("Starting...", "");
+
+    try {
+        const response = await fetch("http://localhost:18080/api/workload", { method: "POST" });
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message);
+        }
+
+        workloadRun = { mode: result.mode, jobIds: result.jobIds };
+    }
+    catch (error) {
+        showWorkloadMessage(error.message || "Could not reach the web API on port 18080", "error");
+        button.disabled = false;
+        schedulerSelect.disabled = false;
+    }
+}
+
+function checkWorkload(data) {
+    if (workloadRun === null) {
+        return;
+    }
+
+    const jobs = data.jobs.filter(job => workloadRun.jobIds.includes(job.jobId));
+    const done = jobs.filter(job => job.status !== "RUNNING" && job.status !== "PENDING");
+    const name = schedulerNames[workloadRun.mode];
+
+    if (done.length < workloadRun.jobIds.length) {
+        showWorkloadMessage("Running with " + name + ": " + done.length + " of " + workloadRun.jobIds.length + " jobs done", "");
+        return;
+    }
+
+    const mode = workloadRun.mode;
+    workloadRun = null;
+    document.getElementById("runWorkload").disabled = false;
+    schedulerSelect.disabled = false;
+
+    if (done.some(job => job.status !== "COMPLETED")) {
+        showWorkloadMessage("Some workload jobs did not complete", "error");
+        return;
+    }
+
+    const wait = job => job.startMs - job.submitMs;
+    const high = done.filter(job => job.priority === 1).map(wait);
+    const low = done.filter(job => job.priority === 3).map(wait);
+    const start = Math.min(...done.map(job => job.submitMs));
+    const end = Math.max(...done.map(job => job.endMs));
+
+    compareRows[mode] = {
+        high: average(high),
+        low: average(low),
+        lowLongest: Math.max(...low),
+        all: average(done.map(wait)),
+        finished: end - start
+    };
+
+    showWorkloadMessage(name + " run finished.", "success");
+    drawComparison();
+}
+
+function barCell(row, value, max) {
+    const cell = row.insertCell();
+    const wrap = makeElement("div", "bar-cell");
+    const track = makeElement("span", "bar-track");
+    const bar = makeElement("span", "bar");
+    const label = makeElement("span", "bar-label mono");
+
+    bar.style.width = (max > 0 ? Math.max(value / max * 100, 1) : 0) + "%";
+    label.textContent = formatSeconds(value);
+    track.appendChild(bar);
+    wrap.appendChild(track);
+    wrap.appendChild(label);
+    wrap.title = formatSeconds(value);
+    cell.appendChild(wrap);
+}
+
+function drawComparison() {
+    const body = document.getElementById("compareResults");
+    const modes = ["fifo", "priority", "aging"].filter(mode => compareRows[mode]);
+    let max = 0;
+
+    modes.forEach(mode => {
+        const r = compareRows[mode];
+        max = Math.max(max, r.high, r.low, r.lowLongest, r.all);
+    });
+
+    body.textContent = "";
+
+    modes.forEach(mode => {
+        const r = compareRows[mode];
+        const row = body.insertRow();
+
+        row.insertCell().textContent = schedulerNames[mode];
+        barCell(row, r.high, max);
+        barCell(row, r.low, max);
+        barCell(row, r.lowLongest, max);
+        barCell(row, r.all, max);
+
+        const finished = row.insertCell();
+        finished.className = "mono";
+        finished.textContent = formatSeconds(r.finished);
+    });
+}
+
+schedulerSelect.addEventListener("change", changeScheduler);
+document.getElementById("runWorkload").addEventListener("click", runWorkload);
 
 // ==================================
 // NAVIGATION HIGHLIGHT
