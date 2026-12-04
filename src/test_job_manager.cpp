@@ -47,6 +47,22 @@ int main()
 
     cout << "Test 5 Passed: Display Job Information" << endl;
 
+    Job factorialJob = createJob(101, FACTORIAL, HIGH, 20);
+    assert(validateJob(factorialJob));
+
+    factorialJob.inputNumber = 21;
+    assert(!validateJob(factorialJob));
+
+    cout << "Test 6 Passed: Factorial Limit 0 to 20" << endl;
+
+    Job fibonacciJob = createJob(101, FIBONACCI, LOW, 90);
+    assert(validateJob(fibonacciJob));
+
+    fibonacciJob.inputNumber = 91;
+    assert(!validateJob(fibonacciJob));
+
+    cout << "Test 7 Passed: Fibonacci Limit 0 to 90" << endl;
+
     cout << "\nAll Tests Passed Successfully!" << endl;
 
     return 0;

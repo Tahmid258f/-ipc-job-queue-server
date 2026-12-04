@@ -35,6 +35,14 @@ document.getElementById("submitJob").addEventListener("click", async function ()
             alert("Please enter a valid job value!");
             return;
         }
+        if (jobType === 1 && jobValue > 20) {
+            alert("Factorial supports numbers from 0 to 20!");
+            return;
+        }
+        if (jobType === 5 && jobValue > 90) {
+            alert("Fibonacci supports numbers from 0 to 90!");
+            return;
+        }
         jobData.value = jobValue;
     }
 

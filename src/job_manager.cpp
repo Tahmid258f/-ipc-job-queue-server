@@ -48,6 +48,12 @@ bool validateJob(const Job &job)
     {
         if (job.inputNumber < 0)
             return false;
+
+        if (job.jobType == FACTORIAL && job.inputNumber > 20)
+            return false;
+
+        if (job.jobType == FIBONACCI && job.inputNumber > 90)
+            return false;
     }
 
     return true;

@@ -72,8 +72,8 @@ if (jobForm) {
                 return;
             }
 
-            if (type === "5" && number > 93) {
-                responseMessage.textContent = "Fibonacci supports numbers from 0 to 93.";
+            if (type === "5" && number > 90) {
+                responseMessage.textContent = "Fibonacci supports numbers from 0 to 90.";
                 return;
             }
 
