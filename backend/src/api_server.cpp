@@ -201,7 +201,7 @@ int main()
             return sendError(503, "Job server is not running");
 
         if (!submitJob(queueId, job))
-            return sendError(500, "Job sending failed");
+            return sendError(503, "Job queue is full or server stopped. Try again later.");
 
         writeLog("Web API submitted Job " + std::to_string(job.jobId) +
                  " (type " + std::to_string(job.jobType) + ", priority " + std::to_string(job.priority) + ")");

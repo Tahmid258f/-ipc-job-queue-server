@@ -47,9 +47,13 @@ bool submitJob(int queueId, const Job &job)
     message.job = job;
 
     // Send job to message queue
-    if (msgsnd(queueId, &message, sizeof(Job), 0) == -1)
+    if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) == -1)
     {
-        perror("msgsnd failed");
+        if (errno == EAGAIN)
+            cout << "Job queue is full. Try again later." << endl;
+        else
+            perror("msgsnd failed");
+
         return false;
     }
 
