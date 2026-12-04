@@ -144,3 +144,35 @@ async function updateResults() {
 
 updateResults();
 setInterval(updateResults, 1000);
+
+async function updateLogs() {
+    try {
+        const response = await fetch("http://localhost:18080/api/logs");
+
+        if (!response.ok) {
+            throw new Error("Failed to load logs");
+        }
+
+        const data = await response.json();
+        const logList = document.getElementById("logList");
+
+        if (data.logs.length === 0) {
+            logList.textContent = "No logs yet.";
+            return;
+        }
+
+        logList.textContent = "";
+
+        for (let i = data.logs.length - 1; i >= 0; i--) {
+            const line = document.createElement("p");
+            line.textContent = data.logs[i];
+            logList.appendChild(line);
+        }
+
+    } catch (error) {
+        console.log("Logs Error:", error);
+    }
+}
+
+updateLogs();
+setInterval(updateLogs, 2000);

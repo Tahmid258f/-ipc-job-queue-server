@@ -9,11 +9,14 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include <fstream>
+#include <vector>
 
 #include "job.hpp"
 #include "job_manager.hpp"
 #include "ipc_config.hpp"
 #include "client_ipc.hpp"
+#include "logger.hpp"
 
 int getQueueId()
 {
@@ -136,6 +139,9 @@ int main()
         if (!submitJob(queueId, job))
             return sendError(500, "Job sending failed");
 
+        writeLog("Web API submitted Job " + std::to_string(job.jobId) +
+                 " (type " + std::to_string(job.jobType) + ", priority " + std::to_string(job.priority) + ")");
+
         crow::json::wvalue response;
         response["message"] = "Job submitted successfully";
         response["jobId"] = job.jobId;
@@ -163,6 +169,27 @@ int main()
 
         if (i == 0)
             response["results"] = std::vector<int>();
+
+        return crow::response(200, response);
+    });
+
+    CROW_ROUTE(app, "/api/logs")
+    ([]()
+    {
+        std::ifstream file(LOG_FILE);
+        std::vector<std::string> lines;
+        std::string line;
+
+        while (getline(file, line))
+        {
+            lines.push_back(line);
+
+            if (lines.size() > 50)
+                lines.erase(lines.begin());
+        }
+
+        crow::json::wvalue response;
+        response["logs"] = lines;
 
         return crow::response(200, response);
     });

@@ -164,3 +164,19 @@ th {
         grid-template-columns: 1fr;
     }
 }
+
+.log-list {
+    max-height: 350px;
+    overflow-y: auto;
+    background: #101827;
+    border: 1px solid #40516a;
+    border-radius: 7px;
+    padding: 12px;
+    font-family: monospace;
+    font-size: 13px;
+    color: #b8c4d6;
+}
+
+.log-list p {
+    padding: 3px 0;
+}
