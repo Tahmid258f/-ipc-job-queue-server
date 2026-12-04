@@ -17,6 +17,7 @@
 #include "ipc_config.hpp"
 #include "shared_memory.hpp"
 #include "semaphore.hpp"
+#include "logger.hpp"
 
 using namespace std;
 
@@ -201,6 +202,8 @@ void sendResult(int resultQueueId, const Job &job)
 
     cerr << "Result for Job ID " << job.jobId
          << " could not be sent." << endl;
+
+    writeLog("Result for Job " + to_string(job.jobId) + " could not be sent to client " + to_string(job.clientId));
 }
 
 // ==================================
@@ -412,6 +415,8 @@ void runWorker(
     cout << "Worker " << workerId
          << " started. PID: " << getpid() << endl;
 
+    writeLog("Worker " + to_string(workerId) + " started");
+
     // Connect to Message Queue
     int queueId = connectToWorkerQueue();
 
@@ -468,6 +473,9 @@ void runWorker(
         {
             displayWorkerJob(job);
 
+            writeLog("Worker " + to_string(workerId) + " received Job " + to_string(job.jobId) +
+                     " (type " + to_string(job.jobType) + ", priority " + to_string(job.priority) + ")");
+
             job.status = RUNNING;
             job.workerPid = getpid();
 
@@ -502,6 +510,11 @@ void runWorker(
             // Execute Job
             executeJob(job, workerId);
             sendResult(resultQueueId, job);
+
+            if (job.status == COMPLETED)
+                writeLog("Worker " + to_string(workerId) + " completed Job " + to_string(job.jobId) + ": " + job.result);
+            else
+                writeLog("Worker " + to_string(workerId) + " failed Job " + to_string(job.jobId) + ": " + job.result);
 
             // Lock Shared Memory Again
             if (!lockSharedMemory(semid))
@@ -540,4 +553,6 @@ void runWorker(
     // Worker Shutdown
     cout << "Worker " << workerId
          << " shutting down." << endl;
+
+    writeLog("Worker " + to_string(workerId) + " shutting down");
 }

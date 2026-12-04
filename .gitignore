@@ -8,3 +8,6 @@ build/
 
 # Executable files
 *.out
+
+# Log files
+logs/

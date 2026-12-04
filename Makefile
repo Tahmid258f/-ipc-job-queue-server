@@ -4,7 +4,7 @@ CXXFLAGS = -std=c++17 -Wall -Wextra -Wpedantic -Iinclude
 SERVER = bin/server
 CLIENT = bin/client
 
-SERVER_SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp src/job_executor.cpp src/shared_memory.cpp src/semaphore.cpp
+SERVER_SRC = src/main.cpp src/server.cpp src/worker.cpp src/cleanup.cpp src/job_manager.cpp src/job_executor.cpp src/shared_memory.cpp src/semaphore.cpp src/logger.cpp
 SERVER_OBJ = $(SERVER_SRC:src/%.cpp=build/%.o)
 
 CLIENT_SRC = src/client_main.cpp src/client.cpp src/job_manager.cpp src/client_ipc.cpp
@@ -28,7 +28,7 @@ clean:
 	rm -rf build bin
 
 BACKEND = bin/web_api
-BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp
+BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp
 BACKEND_FLAGS = -isystem backend/external/Crow/include $(ASIO_FLAGS) -pthread
 
 backend: $(BACKEND)

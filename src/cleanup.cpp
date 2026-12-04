@@ -8,6 +8,7 @@
 #include "cleanup.hpp"
 #include "semaphore.hpp"
 #include "ipc_config.hpp"
+#include "logger.hpp"
 
 using namespace std;
 
@@ -51,10 +52,13 @@ bool removeOldIpc()
         {
             cout << "Old Message Queue had " << info.msg_qnum
                  << " unfinished jobs. They are removed." << endl;
+
+            writeLog("Removed " + to_string(info.msg_qnum) + " unfinished jobs from previous run");
         }
 
         msgctl(oldQueueId, IPC_RMID, nullptr);
         cout << "Removed old Message Queue from previous run." << endl;
+        writeLog("Removed old IPC resources from previous run");
     }
 
     int oldResultQueueId = msgget(resultKey, IPC_PERMISSIONS);
@@ -78,6 +82,8 @@ bool removeOldIpc()
 
 void cleanupIpc(int queueId, int resultQueueId, int shmid, SharedMemoryData *sharedData, int semid)
 {
+    writeLog("Removing IPC resources");
+
     if (sharedData != nullptr)
     {
         detachSharedMemory(sharedData);

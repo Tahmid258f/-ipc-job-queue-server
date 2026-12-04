@@ -14,6 +14,7 @@
 #include "shared_memory.hpp"
 #include "semaphore.hpp"
 #include "cleanup.hpp"
+#include "logger.hpp"
 
 using namespace std;
 
@@ -98,9 +99,13 @@ void startServer()
 
     cout << "Server started. PID: " << getpid() << endl;
 
+    createLogFolder();
+    writeLog("Server started");
+
     if (!removeOldIpc())
     {
         cerr << "Server could not start." << endl;
+        writeLog("Server could not start: old server or workers still running");
         return;
     }
 
@@ -184,10 +189,13 @@ void startServer()
 
             cout << "Created Worker " << i
                  << " with PID: " << pid << endl;
+
+            writeLog("Created Worker " + to_string(i) + " with PID " + to_string(pid));
         }
         else
         {
             cerr << "Failed to create Worker " << i << endl;
+            writeLog("Failed to create Worker " + to_string(i));
             serverShutdownRequested = 1;
             break;
         }
@@ -208,6 +216,7 @@ void startServer()
         if (serverShutdownRequested && !shutdownSent)
         {
             cout << "\nServer shutting down Workers..." << endl;
+            writeLog("Ctrl+C received, shutting down workers");
 
             for (int i = 0; i < workerCount; i++)
             {
@@ -254,6 +263,8 @@ void startServer()
                 cout << "Worker " << workerNumber
                      << " (PID " << result
                      << ") exited successfully." << endl;
+
+                writeLog("Worker " + to_string(workerNumber) + " exited successfully");
             }
             else
             {
@@ -261,6 +272,8 @@ void startServer()
                      << " (PID " << result
                      << ") exited with error code: "
                      << WEXITSTATUS(status) << endl;
+
+                writeLog("Worker " + to_string(workerNumber) + " exited with error code " + to_string(WEXITSTATUS(status)));
             }
         }
         else if (WIFSIGNALED(status))
@@ -269,6 +282,8 @@ void startServer()
                  << " (PID " << result
                  << ") terminated by signal: "
                  << WTERMSIG(status) << endl;
+
+            writeLog("Worker " + to_string(workerNumber) + " terminated by signal " + to_string(WTERMSIG(status)));
         }
     }
 
@@ -277,4 +292,5 @@ void startServer()
     cleanupIpc(queueId, resultQueueId, shmid, sharedData, semid);
 
     cout << "Server shutdown complete." << endl;
+    writeLog("Server shutdown complete");
 }
