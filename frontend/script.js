@@ -12,14 +12,23 @@ async function loadDashboardData() {
 
         const data = await response.json();
 
+        setServerStatus(true);
         displaySummary(data);
         displayWorkers(data);
         displayJobResults(data);
     }
     catch (error) {
         console.error("Dashboard loading error:", error);
+        setServerStatus(false);
         showSummaryOffline();
     }
+}
+
+function setServerStatus(online) {
+    const status = document.getElementById("serverStatus");
+
+    status.className = "status " + (online ? "online" : "offline");
+    setText(status, online ? "Server online" : "Server offline");
 }
 
 // ==================================
@@ -32,6 +41,7 @@ function displaySummary(data) {
     document.getElementById("sumQueued").textContent = data.summary.queued;
     document.getElementById("sumCompleted").textContent = data.summary.completed;
     document.getElementById("sumFailed").textContent = data.summary.failed;
+    document.getElementById("sumFailed").classList.toggle("has-failed", data.summary.failed > 0);
 }
 
 function showSummaryOffline() {

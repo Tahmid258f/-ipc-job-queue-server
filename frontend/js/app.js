@@ -87,8 +87,25 @@ async function updateLogs() {
         logList.textContent = "";
 
         for (let i = data.logs.length - 1; i >= 0; i--) {
+            const text = data.logs[i];
             const line = document.createElement("p");
-            line.textContent = data.logs[i];
+            const end = text.indexOf("] ");
+
+            if (text.startsWith("[") && end !== -1) {
+                const time = document.createElement("span");
+                time.className = "log-time";
+                time.textContent = text.slice(0, end + 1);
+                line.appendChild(time);
+                line.appendChild(document.createTextNode(text.slice(end + 1)));
+            }
+            else {
+                line.textContent = text;
+            }
+
+            if (text.includes("failed") || text.includes("crashed") || text.includes("terminated")) {
+                line.className = "log-fail";
+            }
+
             logList.appendChild(line);
         }
 
