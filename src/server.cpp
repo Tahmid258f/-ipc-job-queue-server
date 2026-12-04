@@ -7,6 +7,7 @@
 #include <sys/shm.h>
 #include <csignal>
 #include <cerrno>
+#include <cstdio>
 
 #include "server.hpp"
 #include "worker.hpp"
@@ -78,6 +79,62 @@ int createResultQueue()
          << " Queue ID: " << resultQueueId << endl;
 
     return resultQueueId;
+}
+
+const int MAX_RESTARTS = 5;
+
+pid_t startWorker(int workerNumber, SharedMemoryData *sharedData, int semid)
+{
+    pid_t pid = fork();
+
+    if (pid == 0)
+    {
+        runWorker(workerNumber, sharedData, semid);
+        _exit(0);
+    }
+
+    return pid;
+}
+
+void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, int workerNumber)
+{
+    int index = workerNumber - 1;
+    Job job{};
+    bool found = false;
+
+    if (!lockSharedMemory(semid))
+        return;
+
+    if (sharedData->workers[index].status == WORKER_BUSY)
+    {
+        int jobId = sharedData->workers[index].currentJobId;
+
+        for (int i = 0; i < sharedData->jobCount; i++)
+        {
+            if (sharedData->jobs[i].jobId == jobId)
+            {
+                sharedData->jobs[i].status = FAILED;
+                snprintf(sharedData->jobs[i].result, sizeof(sharedData->jobs[i].result),
+                         "Worker crashed while running this job");
+                job = sharedData->jobs[i];
+                found = true;
+                break;
+            }
+        }
+
+        sharedData->workers[index].status = WORKER_IDLE;
+        sharedData->workers[index].currentJobId = 0;
+    }
+
+    unlockSharedMemory(semid);
+
+    if (found)
+    {
+        sendResult(resultQueueId, job);
+
+        cout << "Job " << job.jobId << " marked as FAILED." << endl;
+        writeLog("Job " + to_string(job.jobId) + " failed because Worker " + to_string(workerNumber) + " crashed");
+    }
 }
 
 void startServer()
@@ -170,20 +227,16 @@ void startServer()
         return;
     }
 
-    pid_t workerPids[3];
+    pid_t workerPids[MAX_WORKERS];
+    int restartCount[MAX_WORKERS] = {0};
     int workerCount = 0;
 
     // Create three worker processes
-    for (int i = 1; i <= 3; i++)
+    for (int i = 1; i <= MAX_WORKERS; i++)
     {
-        pid_t pid = fork();
+        pid_t pid = startWorker(i, sharedData, semid);
 
-        if (pid == 0)
-        {
-            runWorker(i, sharedData, semid);
-            _exit(0);
-        }
-        else if (pid > 0)
+        if (pid > 0)
         {
             workerPids[workerCount++] = pid;
 
@@ -284,6 +337,45 @@ void startServer()
                  << WTERMSIG(status) << endl;
 
             writeLog("Worker " + to_string(workerNumber) + " terminated by signal " + to_string(WTERMSIG(status)));
+        }
+
+        bool crashed = WIFSIGNALED(status) ||
+                       (WIFEXITED(status) && WEXITSTATUS(status) != 0);
+
+        if (crashed && !serverShutdownRequested && workerNumber > 0)
+        {
+            failRunningJob(sharedData, semid, resultQueueId, workerNumber);
+
+            int index = workerNumber - 1;
+
+            if (restartCount[index] >= MAX_RESTARTS)
+            {
+                cerr << "Worker " << workerNumber
+                     << " crashed too many times. Not restarting." << endl;
+
+                writeLog("Worker " + to_string(workerNumber) + " crashed too many times, not restarted");
+                continue;
+            }
+
+            pid_t pid = startWorker(workerNumber, sharedData, semid);
+
+            if (pid > 0)
+            {
+                workerPids[index] = pid;
+                restartCount[index]++;
+                terminatedWorkers--;
+
+                cout << "Restarted Worker " << workerNumber
+                     << " with PID: " << pid << endl;
+
+                writeLog("Restarted Worker " + to_string(workerNumber) + " with PID " + to_string(pid) +
+                         " (restart " + to_string(restartCount[index]) + " of " + to_string(MAX_RESTARTS) + ")");
+            }
+            else
+            {
+                cerr << "Failed to restart Worker " << workerNumber << endl;
+                writeLog("Failed to restart Worker " + to_string(workerNumber));
+            }
         }
     }
 
