@@ -23,6 +23,16 @@ make backend
 
 This creates `bin/server`, `bin/client` and `bin/web_api`.
 
+## Test
+
+Stop the server first, then from the project root:
+
+```bash
+make test
+```
+
+This builds and runs all test programs, starts a real server, checks that a client gets its result back, stops the server and checks that no IPC resources are left. The full output is saved in `build/test_output.log`.
+
 ## Run
 
 Start every program from the **project root**. The server and the web API find the job queue with `ftok(".")`, so if they are started from different folders they use different queues and web jobs never reach the workers.

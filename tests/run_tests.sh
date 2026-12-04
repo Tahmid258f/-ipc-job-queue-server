@@ -1,0 +1,103 @@
+#!/bin/sh
+
+TEST_DIR=bin/tests
+LOG=build/test_output.log
+passed=0
+failed=0
+
+runTest()
+{
+    name=$1
+
+    if ./$TEST_DIR/$name >> $LOG 2>&1; then
+        echo "  PASS  $name"
+        passed=$((passed + 1))
+    else
+        echo "  FAIL  $name"
+        failed=$((failed + 1))
+    fi
+}
+
+checkResult()
+{
+    name=$1
+    result=$2
+
+    if [ "$result" = "yes" ]; then
+        echo "  PASS  $name"
+        passed=$((passed + 1))
+    else
+        echo "  FAIL  $name"
+        failed=$((failed + 1))
+    fi
+}
+
+if pgrep -f "bin/server" > /dev/null; then
+    echo "A server is running. Stop it before running make test."
+    exit 1
+fi
+
+mkdir -p build
+: > $LOG
+
+ipcBefore=$(ipcs -q -m | grep -c "$(whoami)")
+
+echo "Unit tests"
+runTest test_job_executor
+runTest test_job_manager
+runTest test_execute_job
+runTest test_worker
+runTest test_worker_signal
+runTest test_semaphore
+runTest test_shared_memory
+
+echo "Queue tests"
+runTest test_priority_queue
+runTest test_worker_receive
+
+echo "Server tests"
+./bin/server >> $LOG 2>&1 &
+SERVER_PID=$!
+sleep 1
+
+if kill -0 $SERVER_PID 2> /dev/null; then
+    checkResult server_start yes
+else
+    checkResult server_start no
+fi
+
+runTest test_worker_queue
+runTest test_shared_memory_reader
+
+if printf '1\n1\n1\n5\n3\n' | ./bin/client 2>&1 | tee -a $LOG | grep -q "^Result: 120$"; then
+    checkResult client_gets_result yes
+else
+    checkResult client_gets_result no
+fi
+
+kill -INT $SERVER_PID
+wait $SERVER_PID
+
+if grep -q "Server shutdown complete" $LOG; then
+    checkResult server_shutdown yes
+else
+    checkResult server_shutdown no
+fi
+
+ipcAfter=$(ipcs -q -m | grep -c "$(whoami)")
+
+if [ "$ipcAfter" -le "$ipcBefore" ]; then
+    checkResult ipc_cleanup yes
+else
+    checkResult ipc_cleanup no
+fi
+
+echo ""
+echo "Passed: $passed  Failed: $failed"
+echo "Full output: $LOG"
+
+if [ $failed -ne 0 ]; then
+    exit 1
+fi
+
+exit 0

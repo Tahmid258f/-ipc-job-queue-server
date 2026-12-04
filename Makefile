@@ -37,7 +37,25 @@ $(BACKEND): $(BACKEND_SRC)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(BACKEND_FLAGS) $(BACKEND_SRC) -o $(BACKEND)
 
-.PHONY: all clean test-executor backend
+TEST_NAMES = test_job_executor test_job_manager test_execute_job test_worker test_worker_signal \
+             test_semaphore test_shared_memory test_priority_queue test_worker_receive \
+             test_worker_queue test_shared_memory_reader
+TEST_BINS = $(TEST_NAMES:%=bin/tests/%)
+TEST_LIB_OBJ = build/worker.o build/job_manager.o build/job_executor.o build/shared_memory.o \
+               build/semaphore.o build/logger.o
+
+bin/tests/%: tests/%.cpp $(TEST_LIB_OBJ)
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) -o $@
+
+bin/tests/%: src/%.cpp $(TEST_LIB_OBJ)
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) -o $@
+
+test: $(SERVER) $(CLIENT) $(TEST_BINS)
+	sh tests/run_tests.sh
+
+.PHONY: all clean test-executor backend test
 TEST_EXECUTOR = bin/test_job_executor
 
 TEST_EXECUTOR_SRC = src/test_job_executor.cpp src/job_executor.cpp
