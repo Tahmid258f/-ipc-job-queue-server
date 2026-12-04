@@ -125,7 +125,7 @@ if (jobForm) {
 
 async function loadDashboardData() {
     try {
-        const response = await fetch("data.json?t=" + Date.now());
+        const response = await fetch("http://localhost:18080/api/dashboard");
 
         if (!response.ok) {
             throw new Error("Could not load dashboard data");
@@ -177,6 +177,9 @@ function displayWorkers(data) {
 
     document.getElementById("total-workers").textContent =
         data.totalWorkers;
+
+    document.getElementById("activeWorkers").textContent =
+        data.workers.filter(worker => worker.status === "BUSY").length;
 }
 
 // ==================================

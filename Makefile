@@ -28,7 +28,7 @@ clean:
 	rm -rf build bin
 
 BACKEND = bin/web_api
-BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp
+BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp src/semaphore.cpp
 BACKEND_FLAGS = -isystem backend/external/Crow/include $(ASIO_FLAGS) -pthread
 
 backend: $(BACKEND)

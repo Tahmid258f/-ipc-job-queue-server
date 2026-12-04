@@ -2,6 +2,8 @@
 #include "crow.h"
 #include <sys/ipc.h>
 #include <sys/msg.h>
+#include <sys/shm.h>
+#include <sys/sem.h>
 #include <unistd.h>
 #include <cstring>
 #include <cstdio>
@@ -17,6 +19,8 @@
 #include "ipc_config.hpp"
 #include "client_ipc.hpp"
 #include "logger.hpp"
+#include "shared_memory.hpp"
+#include "semaphore.hpp"
 
 int getQueueId()
 {
@@ -56,6 +60,66 @@ void readResults()
         std::lock_guard<std::mutex> lock(resultsLock);
         results[message.job.jobId] = message.job;
     }
+}
+
+std::string jobTypeName(int type)
+{
+    if (type == FACTORIAL) return "Factorial";
+    if (type == PRIME_CHECK) return "Prime Check";
+    if (type == SUMMATION) return "Summation";
+    if (type == SORTING) return "Sorting";
+    if (type == FIBONACCI) return "Fibonacci";
+    return "Unknown";
+}
+
+std::string jobStatusName(int status)
+{
+    if (status == PENDING) return "PENDING";
+    if (status == RUNNING) return "RUNNING";
+    if (status == COMPLETED) return "COMPLETED";
+    if (status == FAILED) return "FAILED";
+    return "UNKNOWN";
+}
+
+bool readSharedMemory(SharedMemoryData &copy)
+{
+    key_t shmKey = ftok(IPC_KEY_PATH, 'S');
+    key_t semKey = ftok(IPC_KEY_PATH, 'M');
+
+    if (shmKey == -1 || semKey == -1)
+        return false;
+
+    int shmid = shmget(shmKey, 0, IPC_PERMISSIONS);
+    int semid = semget(semKey, 0, IPC_PERMISSIONS);
+
+    if (shmid == -1 || semid == -1)
+        return false;
+
+    void *memory = shmat(shmid, nullptr, SHM_RDONLY);
+
+    if (memory == (void *)-1)
+        return false;
+
+    SharedMemoryData *sharedData = (SharedMemoryData *)memory;
+
+    if (!lockSharedMemory(semid))
+    {
+        shmdt(memory);
+        return false;
+    }
+
+    copy = *sharedData;
+
+    unlockSharedMemory(semid);
+    shmdt(memory);
+
+    if (copy.jobCount < 0)
+        copy.jobCount = 0;
+
+    if (copy.jobCount > MAX_SHARED_JOBS)
+        copy.jobCount = MAX_SHARED_JOBS;
+
+    return true;
 }
 
 crow::response sendError(int code, std::string message)
@@ -169,6 +233,50 @@ int main()
 
         if (i == 0)
             response["results"] = std::vector<int>();
+
+        return crow::response(200, response);
+    });
+
+    CROW_ROUTE(app, "/api/dashboard")
+    ([]()
+    {
+        SharedMemoryData copy;
+
+        if (!readSharedMemory(copy))
+            return sendError(503, "Job server is not running");
+
+        crow::json::wvalue response;
+        response["totalWorkers"] = MAX_WORKERS;
+
+        for (int i = 0; i < MAX_WORKERS; i++)
+        {
+            WorkerInfo &worker = copy.workers[i];
+
+            response["workers"][i]["workerId"] = worker.workerId;
+            response["workers"][i]["pid"] = worker.pid;
+            response["workers"][i]["status"] = worker.status == WORKER_BUSY ? "BUSY" : "IDLE";
+            response["workers"][i]["currentJobId"] = worker.currentJobId;
+            response["workers"][i]["completedJobs"] = worker.completedJobs;
+        }
+
+        int count = 0;
+
+        for (int i = copy.jobCount - 1; i >= 0; i--)
+        {
+            Job &job = copy.jobs[i];
+
+            response["jobs"][count]["jobId"] = job.jobId;
+            response["jobs"][count]["clientId"] = job.clientId;
+            response["jobs"][count]["jobType"] = jobTypeName(job.jobType);
+            response["jobs"][count]["priority"] = job.priority;
+            response["jobs"][count]["status"] = jobStatusName(job.status);
+            response["jobs"][count]["workerPid"] = job.workerPid;
+            response["jobs"][count]["result"] = job.result;
+            count++;
+        }
+
+        if (count == 0)
+            response["jobs"] = std::vector<int>();
 
         return crow::response(200, response);
     });
