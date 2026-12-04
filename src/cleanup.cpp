@@ -14,10 +14,11 @@ using namespace std;
 bool removeOldIpc()
 {
     key_t queueKey = ftok(IPC_KEY_PATH, IPC_PROJECT_ID);
+    key_t resultKey = ftok(IPC_KEY_PATH, RESULT_PROJECT_ID);
     key_t shmKey = ftok(IPC_KEY_PATH, 'S');
     key_t semKey = ftok(IPC_KEY_PATH, 'M');
 
-    if (queueKey == -1 || shmKey == -1 || semKey == -1)
+    if (queueKey == -1 || resultKey == -1 || shmKey == -1 || semKey == -1)
     {
         perror("ftok failed");
         return false;
@@ -56,6 +57,14 @@ bool removeOldIpc()
         cout << "Removed old Message Queue from previous run." << endl;
     }
 
+    int oldResultQueueId = msgget(resultKey, IPC_PERMISSIONS);
+
+    if (oldResultQueueId != -1)
+    {
+        msgctl(oldResultQueueId, IPC_RMID, nullptr);
+        cout << "Removed old Result Queue from previous run." << endl;
+    }
+
     int oldSemid = semget(semKey, 0, IPC_PERMISSIONS);
 
     if (oldSemid != -1)
@@ -67,7 +76,7 @@ bool removeOldIpc()
     return true;
 }
 
-void cleanupIpc(int queueId, int shmid, SharedMemoryData *sharedData, int semid)
+void cleanupIpc(int queueId, int resultQueueId, int shmid, SharedMemoryData *sharedData, int semid)
 {
     if (sharedData != nullptr)
     {
@@ -100,6 +109,18 @@ void cleanupIpc(int queueId, int shmid, SharedMemoryData *sharedData, int semid)
         else
         {
             cout << "Message Queue removed successfully." << endl;
+        }
+    }
+
+    if (resultQueueId != -1)
+    {
+        if (msgctl(resultQueueId, IPC_RMID, nullptr) == -1)
+        {
+            perror("Result Queue removal failed");
+        }
+        else
+        {
+            cout << "Result Queue removed successfully." << endl;
         }
     }
 }

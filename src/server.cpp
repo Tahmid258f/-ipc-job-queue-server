@@ -55,6 +55,30 @@ int createMessageQueue()
     return queueId;
 }
 
+int createResultQueue()
+{
+    key_t key = ftok(IPC_KEY_PATH, RESULT_PROJECT_ID);
+
+    if (key == -1)
+    {
+        perror("Result Queue ftok failed");
+        return -1;
+    }
+
+    int resultQueueId = msgget(key, IPC_CREAT | IPC_PERMISSIONS);
+
+    if (resultQueueId == -1)
+    {
+        perror("Result Queue msgget failed");
+        return -1;
+    }
+
+    cout << "Result Queue created successfully."
+         << " Queue ID: " << resultQueueId << endl;
+
+    return resultQueueId;
+}
+
 void startServer()
 {
     serverShutdownRequested = 0;
@@ -89,13 +113,22 @@ void startServer()
         return;
     }
 
+    int resultQueueId = createResultQueue();
+
+    if (resultQueueId == -1)
+    {
+        cerr << "Server could not create Result Queue." << endl;
+        cleanupIpc(queueId, -1, -1, nullptr, -1);
+        return;
+    }
+
     // Create Shared Memory
     int shmid = createSharedMemory();
 
     if (shmid == -1)
     {
         cerr << "Server could not create Shared Memory." << endl;
-        cleanupIpc(queueId, -1, nullptr, -1);
+        cleanupIpc(queueId, resultQueueId, -1, nullptr, -1);
         return;
     }
 
@@ -105,7 +138,7 @@ void startServer()
     if (sharedData == nullptr)
     {
         cerr << "Server could not attach Shared Memory." << endl;
-        cleanupIpc(queueId, shmid, nullptr, -1);
+        cleanupIpc(queueId, resultQueueId, shmid, nullptr, -1);
         return;
     }
 
@@ -128,7 +161,7 @@ void startServer()
     if (semid == -1)
     {
         cerr << "Server could not create Semaphore." << endl;
-        cleanupIpc(queueId, shmid, sharedData, -1);
+        cleanupIpc(queueId, resultQueueId, shmid, sharedData, -1);
         return;
     }
 
@@ -241,7 +274,7 @@ void startServer()
 
     cout << "\nAll workers have been stopped." << endl;
 
-    cleanupIpc(queueId, shmid, sharedData, semid);
+    cleanupIpc(queueId, resultQueueId, shmid, sharedData, semid);
 
     cout << "Server shutdown complete." << endl;
 }

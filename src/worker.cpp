@@ -160,6 +160,49 @@ int connectToWorkerQueue()
     return queueId;
 }
 
+int connectToResultQueue()
+{
+    key_t key = ftok(IPC_KEY_PATH, RESULT_PROJECT_ID);
+
+    if (key == -1)
+    {
+        perror("Result Queue ftok failed");
+        return -1;
+    }
+
+    int resultQueueId = msgget(key, IPC_PERMISSIONS);
+
+    if (resultQueueId == -1)
+    {
+        perror("Result Queue msgget failed");
+        return -1;
+    }
+
+    return resultQueueId;
+}
+
+void sendResult(int resultQueueId, const Job &job)
+{
+    JobMessage message{};
+
+    message.mtype = job.clientId;
+    message.job = job;
+
+    for (int i = 0; i < 10; i++)
+    {
+        if (msgsnd(resultQueueId, &message, sizeof(Job), IPC_NOWAIT) != -1)
+            return;
+
+        if (errno != EAGAIN)
+            break;
+
+        usleep(100000);
+    }
+
+    cerr << "Result for Job ID " << job.jobId
+         << " could not be sent." << endl;
+}
+
 // ==================================
 // RECEIVE JOB
 // ==================================
@@ -382,6 +425,15 @@ void runWorker(
     cout << "Worker " << workerId
          << " connected to Message Queue." << endl;
 
+    int resultQueueId = connectToResultQueue();
+
+    if (resultQueueId == -1)
+    {
+        cerr << "Worker " << workerId
+             << " could not connect to Result Queue." << endl;
+        return;
+    }
+
     // Register Worker Information
     if (workerId < 1 || workerId > MAX_WORKERS)
     {
@@ -425,6 +477,7 @@ void runWorker(
                 cerr << "Worker " << workerId
                      << " could not lock Shared Memory." << endl;
                 executeJob(job, workerId);
+                sendResult(resultQueueId, job);
                 continue;
             }
 
@@ -448,6 +501,7 @@ void runWorker(
 
             // Execute Job
             executeJob(job, workerId);
+            sendResult(resultQueueId, job);
 
             // Lock Shared Memory Again
             if (!lockSharedMemory(semid))

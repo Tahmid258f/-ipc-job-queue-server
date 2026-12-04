@@ -4,6 +4,6 @@
 #include "shared_memory.hpp"
 
 bool removeOldIpc();
-void cleanupIpc(int queueId, int shmid, SharedMemoryData *sharedData, int semid);
+void cleanupIpc(int queueId, int resultQueueId, int shmid, SharedMemoryData *sharedData, int semid);
 
 #endif
