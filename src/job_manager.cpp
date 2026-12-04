@@ -11,7 +11,7 @@ int generateJobId()
 {
     static int nextJobId = 1;
 
-    return (getpid() * 1000) + nextJobId++;
+    return (getpid() % 100000) * 1000 + nextJobId++;
 }
 
 // Validate job information
