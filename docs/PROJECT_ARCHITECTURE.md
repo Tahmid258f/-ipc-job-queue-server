@@ -1,5 +1,5 @@
 # IPC Job Queue Server
-## Common Project Architecture – Version 1
+## Common Project Architecture – Version 2
 
 **Project:** CSE 322 Operating Systems Lab  
 **University:** Metropolitan University, Sylhet  
@@ -15,70 +15,107 @@
 
 ### 2. Technology
 
-- Language: C++
+- Language: C++17
 - Operating System: Ubuntu Linux
 - Compiler: G++
 - Build System: Makefile
 - Version Control: Git and GitHub
 - Process Management: fork(), waitpid()
-- IPC: System V Message Queue
+- IPC: System V Message Queues (job queue and result queue)
 - Shared Memory: System V Shared Memory
-- Synchronization: System V Semaphore
-- Signal Handling: SIGINT
+- Synchronization: System V Semaphore (with SEM_UNDO)
+- Signal Handling: SIGINT (server), SIGTERM (workers)
+- Web API: Crow (port 18080) and a raw-socket HTTP server (port 8080)
+- Web Dashboard: HTML, CSS and JavaScript
 
 ### 3. System Architecture
 
-Client submits jobs through the Request Message Queue.
+Clients submit jobs to the Job Queue. A client can be the terminal client (`bin/client`) or the web page through the web API (`bin/web_api`, or `bin/api_server` on port 8080).
 
 The Server creates three Worker Processes using fork().
 
-Workers receive jobs from the Request Queue, execute them and send results through the Result Message Queue.
+Workers receive jobs from the Job Queue (highest priority first), execute them and send results through the Result Queue. Each result goes back only to the client that sent the job.
 
 Shared Memory maintains the live status of workers and jobs. Semaphore protects shared data from race conditions.
 
-### 4. JobMessage Structure (Proposed)
+The web API reads Shared Memory for the live dashboard and reads the log file for the Activity Logs page.
 
-Every System V message structure must begin with long mtype.
+    Terminal Client ----+                         +--> Worker 1 --+
+                        |                         |               |
+    Web Page --> Web API --> Job Queue (priority) --> Worker 2 --+--> Result Queue --> client
+                                                  |               |
+                                                  +--> Worker 3 --+
+                                                          |
+                                          Shared Memory + Semaphore --> Web API --> Dashboard
+                                          logs/server.log ------------> Web API --> Activity Logs
+
+IPC keys are created with `ftok(".", id)`, so every program must be started from the project root:
+
+| Resource | ftok id |
+|---|---|
+| Job Queue | 'J' |
+| Result Queue | 'R' |
+| Shared Memory | 'S' |
+| Semaphore | 'M' |
+
+### 4. Job and JobMessage Structure
+
+Every System V message structure must begin with long mtype. The same structures are used for jobs and results.
+
+    struct Job
+    {
+        int jobId;
+        int clientId;          // PID of the client that sent the job
+
+        JobType jobType;
+        JobPriority priority;
+        JobStatus status;
+
+        int inputNumber;
+
+        char inputData[256];   // numbers for Sorting, e.g. "9 3 7 1"
+        char result[256];
+
+        int workerPid;
+    };
 
     struct JobMessage
     {
         long mtype;
-        int jobId;
-        int jobType;
-        long clientPid;
-        char payload[256];
+        Job job;
     };
 
-Priority mapping:
+Priority mapping (Job Queue mtype):
 
 - 1 = High
 - 2 = Medium
 - 3 = Low
 
+Workers call `msgrcv(..., -3, ...)`, which always takes the lowest mtype first, so High jobs run before Medium and Low jobs.
+
 Job type mapping:
 
-- 1 = File Analysis
-- 2 = Prime Number Analysis
-- 3 = Matrix Multiplication
-- 4 = Text Search
-- 5 = Data Sorting
+| Type | Job | Input limit |
+|---|---|---|
+| 1 | Factorial | 0 to 20 |
+| 2 | Prime Check | 0 or more |
+| 3 | Summation | 0 or more |
+| 4 | Sorting | list of integers |
+| 5 | Fibonacci | 0 to 90 terms |
 
-The mtype field represents priority, not job type.
+Job status: PENDING, RUNNING, COMPLETED, FAILED.
 
-### 5. ResultMessage Structure (Proposed)
+Job IDs are `(client PID % 100000) * 1000 + counter`, so they stay below 100 million.
 
-    struct ResultMessage
-    {
-        long mtype;
-        int jobId;
-        int workerPid;
-        int success;
-        char result[256];
-    };
+### 5. Result Queue
 
-The result message mtype will contain the requesting client's PID.
+Workers send the finished Job back as a JobMessage on the Result Queue.
+
+The result message mtype contains the requesting client's PID (`job.clientId`).
 
 This allows each client to receive its own result using its PID as the message type.
+
+If the Result Queue is full, a worker retries for 1 second and then drops the result and writes it to the log.
 
 ### 6. Message Queue Responsibilities
 
@@ -92,16 +129,17 @@ Tanzim is responsible for:
 - Receiving results in clients.
 - Handling queue errors.
 
-Proposed functions:
+Functions:
 
-    bool initializeMessageQueues();
-    bool sendJob(const JobMessage& job);
-    bool receiveJob(JobMessage& job);
-    bool sendResult(const ResultMessage& result);
-    bool receiveResult(ResultMessage& result, long clientPid);
-    void removeMessageQueues();
+    int connectToMessageQueue();                    // client_ipc.cpp
+    bool submitJob(int queueId, const Job &job);    // fails at once if the queue is full
+    int getResultQueue();
+    bool receiveResult(int resultQueueId, int clientId, Job &job, int waitSeconds);
 
-These signatures require team approval before implementation.
+    int connectToWorkerQueue();                     // worker.cpp
+    bool receiveJob(int queueId, Job &job);
+    int connectToResultQueue();
+    void sendResult(int resultQueueId, const Job &job);
 
 ### 7. Server and Worker Responsibilities
 
@@ -119,6 +157,13 @@ Workers must remain active and wait for incoming jobs.
 
 They must not exit immediately after startup.
 
+Worker auto-restart: if a worker is killed or exits with an error while the server is running, the server marks the worker's running job as FAILED, sends that result to the client and forks a new worker with the same number. Each worker is restarted at most 5 times.
+
+Cleanup (`cleanup.cpp`):
+
+- At start-up, `removeOldIpc()` removes IPC resources left by a crashed run. If old workers are still attached to the old shared memory, the server refuses to start.
+- `cleanupIpc()` is the one cleanup path, used for start-up errors and for normal shutdown.
+
 ### 8. Shared Memory and Semaphore
 
 Arpa is responsible for:
@@ -130,18 +175,27 @@ Arpa is responsible for:
 - Protecting shared data using semaphore.
 - Providing status information for the dashboard.
 
-Proposed shared information:
+Shared memory structure:
 
-- Pending jobs
-- Running jobs
-- Completed jobs
-- Failed jobs
-- Worker IDs
-- Worker PIDs
-- Worker states
-- Current job IDs
+    struct WorkerInfo
+    {
+        int workerId;
+        int pid;
+        WorkerStatus status;   // WORKER_IDLE or WORKER_BUSY
+        int currentJobId;
+        int completedJobs;
+    };
 
-All shared memory structures and function signatures must be agreed upon before integration.
+    struct SharedMemoryData
+    {
+        int jobCount;
+        Job jobs[MAX_SHARED_JOBS];      // 100
+        WorkerInfo workers[MAX_WORKERS]; // 3
+    };
+
+When the job list is full, the oldest finished job is removed to make room. Running jobs are never removed.
+
+The web API reads this structure (read-only, under the semaphore) for `GET /api/dashboard`.
 
 ### 9. Logging
 
@@ -156,22 +210,27 @@ The logging module should record:
 
 Each log entry should include a timestamp and relevant process or job ID.
 
+All processes write to `logs/server.log`:
+
+    [2026-12-04 23:43:16] [PID 64864] Worker 2 completed Job 64872001: Prime
+
+The file is opened with `O_APPEND` and each line is written with one `write()` call, so lines from different processes do not mix. The web page shows the last 50 lines on the Activity Logs page (`GET /api/logs`).
+
 ### 10. Graceful Shutdown
 
-The expected shutdown sequence:
+The shutdown sequence:
 
-1. Server receives SIGINT.
-2. Server stops accepting new jobs.
-3. Existing jobs are allowed to finish.
-4. Server sends shutdown instructions to workers.
-5. Workers terminate.
-6. Server reaps child processes using waitpid().
-7. Shared memory is detached and removed.
-8. Message queues are removed.
-9. Semaphore is removed.
-10. Server exits successfully.
+1. Server receives SIGINT (Ctrl+C). The handler only sets a flag.
+2. Server sends SIGTERM to all workers.
+3. Each worker finishes its current job and exits.
+4. Server reaps child processes using waitpid() and reports each exit status.
+5. Jobs still waiting in the Job Queue are listed and logged as not run.
+6. Shared memory is detached and removed.
+7. Semaphore is removed.
+8. Job Queue and Result Queue are removed.
+9. Server exits successfully.
 
-The signal handler should only set a signal-safe shutdown flag. Resource cleanup must happen in normal program execution.
+Workers ignore SIGINT, so only the server's SIGTERM stops them.
 
 ### 11. Git Workflow
 
@@ -201,6 +260,8 @@ Testing should cover:
 - IPC cleanup.
 - Worker process termination.
 
+Run all tests with `make test` (stop the server first). It runs 16 checks: the unit tests, the queue tests, and server tests with a real server, two clients at the same time, graceful shutdown and IPC cleanup.
+
 ### 13. Important Development Rules
 
 1. All members must follow this common architecture.
@@ -211,4 +272,4 @@ Testing should cover:
 6. No untested code should be merged into main.
 7. Every member must understand and explain their own implementation.
 
-**Document Status: PROPOSED – Pending Team Approval**
+**Document Status: Version 2 – updated to match the code (team responsibilities in section 1 not yet reviewed)**
