@@ -155,15 +155,22 @@ function displayWorkers(data) {
 
         workerCard.className = "worker-card";
 
-        workerCard.innerHTML = `
-            <h3>Worker ${worker.workerId}</h3>
-            <p>Process ID: ${worker.pid || "Not Started"}</p>
-            <p>Status: ${worker.status}</p>
-            <p>Current Job: ${
-                worker.currentJobId || "No Active Job"
-            }</p>
-            <p>Completed Jobs: ${worker.completedJobs}</p>
-        `;
+        const title = document.createElement("h3");
+        title.textContent = "Worker " + worker.workerId;
+        workerCard.appendChild(title);
+
+        const lines = [
+            "Process ID: " + (worker.pid || "Not Started"),
+            "Status: " + worker.status,
+            "Current Job: " + (worker.currentJobId || "No Active Job"),
+            "Completed Jobs: " + worker.completedJobs
+        ];
+
+        lines.forEach(text => {
+            const line = document.createElement("p");
+            line.textContent = text;
+            workerCard.appendChild(line);
+        });
 
         workerList.appendChild(workerCard);
     });
@@ -184,13 +191,11 @@ function displayJobResults(data) {
     data.jobs.forEach(job => {
         const row = document.createElement("tr");
 
-        row.innerHTML = `
-            <td>${job.jobId}</td>
-            <td>${job.jobType}</td>
-            <td>${job.workerPid}</td>
-            <td>${job.result}</td>
-            <td>${job.status}</td>
-        `;
+        row.insertCell().textContent = job.jobId;
+        row.insertCell().textContent = job.jobType;
+        row.insertCell().textContent = job.workerPid;
+        row.insertCell().textContent = job.result;
+        row.insertCell().textContent = job.status;
 
         jobResults.appendChild(row);
     });
