@@ -13,6 +13,7 @@
 #include "ipc_config.hpp"
 #include "shared_memory.hpp"
 #include "semaphore.hpp"
+#include "cleanup.hpp"
 
 using namespace std;
 
@@ -73,6 +74,12 @@ void startServer()
 
     cout << "Server started. PID: " << getpid() << endl;
 
+    if (!removeOldIpc())
+    {
+        cerr << "Server could not start." << endl;
+        return;
+    }
+
     // Create Message Queue
     int queueId = createMessageQueue();
 
@@ -88,6 +95,7 @@ void startServer()
     if (shmid == -1)
     {
         cerr << "Server could not create Shared Memory." << endl;
+        cleanupIpc(queueId, -1, nullptr, -1);
         return;
     }
 
@@ -97,6 +105,7 @@ void startServer()
     if (sharedData == nullptr)
     {
         cerr << "Server could not attach Shared Memory." << endl;
+        cleanupIpc(queueId, shmid, nullptr, -1);
         return;
     }
 
@@ -119,7 +128,7 @@ void startServer()
     if (semid == -1)
     {
         cerr << "Server could not create Semaphore." << endl;
-        detachSharedMemory(sharedData);
+        cleanupIpc(queueId, shmid, sharedData, -1);
         return;
     }
 
@@ -232,31 +241,7 @@ void startServer()
 
     cout << "\nAll workers have been stopped." << endl;
 
-    // Detach Shared Memory
-    detachSharedMemory(sharedData);
-
-    // Remove Shared Memory
-    if (shmctl(shmid, IPC_RMID, nullptr) == -1)
-    {
-        perror("Shared Memory removal failed");
-    }
-    else
-    {
-        cout << "Shared Memory removed successfully." << endl;
-    }
-
-    // Remove Semaphore
-    removeSemaphore(semid);
-
-    // Remove Message Queue
-    if (msgctl(queueId, IPC_RMID, nullptr) == -1)
-    {
-        perror("Message Queue removal failed");
-    }
-    else
-    {
-        cout << "Message Queue removed successfully." << endl;
-    }
+    cleanupIpc(queueId, shmid, sharedData, semid);
 
     cout << "Server shutdown complete." << endl;
 }
