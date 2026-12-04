@@ -533,6 +533,10 @@ void runWorker(
             {
                 sharedData->workers[index].completedJobs++;
             }
+            else
+            {
+                sharedData->workers[index].failedJobs++;
+            }
 
             // Worker Becomes IDLE
             sharedData->workers[index].status = WORKER_IDLE;

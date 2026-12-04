@@ -20,7 +20,7 @@ $(CLIENT): $(CLIENT_OBJ)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(CLIENT_OBJ) -o $(CLIENT)
 
-build/%.o: src/%.cpp
+build/%.o: src/%.cpp $(wildcard include/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -33,7 +33,7 @@ BACKEND_FLAGS = -isystem backend/external/Crow/include $(ASIO_FLAGS) -pthread
 
 backend: $(BACKEND)
 
-$(BACKEND): $(BACKEND_SRC)
+$(BACKEND): $(BACKEND_SRC) $(wildcard include/*.hpp)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(BACKEND_FLAGS) $(BACKEND_SRC) -o $(BACKEND)
 
@@ -60,7 +60,7 @@ API_SRC = src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp
 
 api: $(API)
 
-$(API): $(API_SRC)
+$(API): $(API_SRC) $(wildcard include/*.hpp)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(API_SRC) -o $(API)
 
@@ -69,7 +69,7 @@ DASHBOARD_SRC = src/dashboard_reader.cpp src/shared_memory.cpp src/semaphore.cpp
 
 dashboard: $(DASHBOARD)
 
-$(DASHBOARD): $(DASHBOARD_SRC)
+$(DASHBOARD): $(DASHBOARD_SRC) $(wildcard include/*.hpp)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(DASHBOARD_SRC) -o $(DASHBOARD)
 

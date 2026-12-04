@@ -33,26 +33,26 @@
             <span class="status">● System Online</span>
         </header>
 
-        <section class="stats">
+        <section class="summary" aria-label="System summary">
 
-            <div class="card">
-                <p>Total Jobs</p>
-                <h2 id="totalJobs">0</h2>
+            <div class="summary-item">
+                <p class="summary-label">Workers</p>
+                <p class="summary-value"><span id="sumWorkers">-</span> <span class="summary-note" id="sumBusy"></span></p>
             </div>
 
-            <div class="card">
-                <p>Completed Jobs</p>
-                <h2 id="completedJobs">0</h2>
+            <div class="summary-item">
+                <p class="summary-label">Queued</p>
+                <p class="summary-value" id="sumQueued">-</p>
             </div>
 
-            <div class="card">
-                <p>Pending Jobs</p>
-                <h2 id="pendingJobs">0</h2>
+            <div class="summary-item">
+                <p class="summary-label">Completed</p>
+                <p class="summary-value" id="sumCompleted">-</p>
             </div>
 
-            <div class="card">
-                <p>Active Workers</p>
-                <h2 id="activeWorkers">0</h2>
+            <div class="summary-item">
+                <p class="summary-label">Failed</p>
+                <p class="summary-value" id="sumFailed">-</p>
             </div>
 
         </section>
@@ -117,26 +117,6 @@
                 <tbody id="jobTable">
                 </tbody>
             </table>
-
-        </section>
-
-        <!-- Dashboard Summary (Tanzim: worker monitoring) -->
-        <section class="stats" id="dashboard-summary">
-
-            <div class="card">
-                <p>Total Workers</p>
-                <h2 id="total-workers">3</h2>
-            </div>
-
-            <div class="card">
-                <p>Running Jobs</p>
-                <h2 id="running-jobs">0</h2>
-            </div>
-
-            <div class="card">
-                <p>Completed Jobs (Workers)</p>
-                <h2 id="completed-jobs">0</h2>
-            </div>
 
         </section>
 

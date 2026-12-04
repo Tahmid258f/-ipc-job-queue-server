@@ -72,12 +72,6 @@ document.getElementById("submitJob").addEventListener("click", async function ()
         row.insertCell().textContent = "Pending";
         row.insertCell().textContent = "-";
 
-        document.getElementById("totalJobs").textContent =
-            Number(document.getElementById("totalJobs").textContent) + 1;
-
-        document.getElementById("pendingJobs").textContent =
-            Number(document.getElementById("pendingJobs").textContent) + 1;
-
         alert("Job submitted successfully!");
 
         document.getElementById("jobName").value = "";
@@ -90,27 +84,6 @@ document.getElementById("submitJob").addEventListener("click", async function ()
     }
 
 });
-async function updateQueueStats() {
-    try {
-        const response = await fetch("http://localhost:18080/api/queue-stats");
-
-        if (!response.ok) {
-            throw new Error("Failed to load queue stats");
-        }
-
-        const stats = await response.json();
-
-        document.getElementById("pendingJobs").textContent =
-            stats.pendingJobs;
-
-    } catch (error) {
-        console.log("Queue Stats Error:", error);
-    }
-}
-
-updateQueueStats();
-setInterval(updateQueueStats, 3000);
-
 async function updateResults() {
     try {
         const response = await fetch("http://localhost:18080/api/results");
@@ -120,13 +93,7 @@ async function updateResults() {
         }
 
         const data = await response.json();
-        let completed = 0;
-
         data.results.forEach(job => {
-            if (job.status === "COMPLETED") {
-                completed++;
-            }
-
             const row = document.getElementById("job-" + job.jobId);
 
             if (row) {
@@ -134,8 +101,6 @@ async function updateResults() {
                 row.cells[4].textContent = job.result;
             }
         });
-
-        document.getElementById("completedJobs").textContent = completed;
 
     } catch (error) {
         console.log("Results Error:", error);

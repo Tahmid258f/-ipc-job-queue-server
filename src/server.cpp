@@ -122,6 +122,9 @@ void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, 
             }
         }
 
+        if (found)
+            sharedData->workers[index].failedJobs++;
+
         sharedData->workers[index].status = WORKER_IDLE;
         sharedData->workers[index].currentJobId = 0;
     }
@@ -237,6 +240,7 @@ void startServer()
         sharedData->workers[i].status = WORKER_IDLE;
         sharedData->workers[i].currentJobId = 0;
         sharedData->workers[i].completedJobs = 0;
+        sharedData->workers[i].failedJobs = 0;
     }
 
     // Create Semaphore

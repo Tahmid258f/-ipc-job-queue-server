@@ -248,16 +248,39 @@ int main()
         crow::json::wvalue response;
         response["totalWorkers"] = MAX_WORKERS;
 
+        int busy = 0;
+        int completed = 0;
+        int failed = 0;
+        int queued = 0;
+
+        struct msqid_ds queueInfo;
+        int queueId = getQueueId();
+
+        if (queueId != -1 && msgctl(queueId, IPC_STAT, &queueInfo) == 0)
+            queued = queueInfo.msg_qnum;
+
         for (int i = 0; i < MAX_WORKERS; i++)
         {
             WorkerInfo &worker = copy.workers[i];
+
+            if (worker.status == WORKER_BUSY)
+                busy++;
+
+            completed += worker.completedJobs;
+            failed += worker.failedJobs;
 
             response["workers"][i]["workerId"] = worker.workerId;
             response["workers"][i]["pid"] = worker.pid;
             response["workers"][i]["status"] = worker.status == WORKER_BUSY ? "BUSY" : "IDLE";
             response["workers"][i]["currentJobId"] = worker.currentJobId;
             response["workers"][i]["completedJobs"] = worker.completedJobs;
+            response["workers"][i]["failedJobs"] = worker.failedJobs;
         }
+
+        response["summary"]["busy"] = busy;
+        response["summary"]["queued"] = queued;
+        response["summary"]["completed"] = completed;
+        response["summary"]["failed"] = failed;
 
         int count = 0;
 
