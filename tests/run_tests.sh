@@ -75,6 +75,23 @@ else
     checkResult client_gets_result no
 fi
 
+printf '1\n3\n1\n100\n3\n' | ./bin/client > build/client_a.log 2>&1 &
+CLIENT_A=$!
+printf '1\n5\n2\n10\n3\n' | ./bin/client > build/client_b.log 2>&1 &
+CLIENT_B=$!
+wait $CLIENT_A
+wait $CLIENT_B
+cat build/client_a.log build/client_b.log >> $LOG
+
+if grep -q "^Result: 5050$" build/client_a.log &&
+   grep -q "^Result: 0 1 1 2 3 5 8 13 21 34$" build/client_b.log &&
+   ! grep -q "^Result: 0 1 1" build/client_a.log &&
+   ! grep -q "^Result: 5050$" build/client_b.log; then
+    checkResult two_clients_get_own_results yes
+else
+    checkResult two_clients_get_own_results no
+fi
+
 kill -INT $SERVER_PID
 wait $SERVER_PID
 
