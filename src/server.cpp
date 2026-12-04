@@ -137,6 +137,28 @@ void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, 
     }
 }
 
+void reportUnfinishedJobs(int queueId)
+{
+    JobMessage message{};
+    int count = 0;
+
+    while (msgrcv(queueId, &message, sizeof(Job), 0, IPC_NOWAIT) != -1)
+    {
+        cout << "Job " << message.job.jobId
+             << " was not run because the server is shutting down." << endl;
+
+        writeLog("Job " + to_string(message.job.jobId) + " from client " +
+                 to_string(message.job.clientId) + " was not run (server shut down)");
+        count++;
+    }
+
+    if (count > 0)
+    {
+        cout << count << " waiting jobs were not run." << endl;
+        writeLog(to_string(count) + " waiting jobs were not run");
+    }
+}
+
 void startServer()
 {
     serverShutdownRequested = 0;
@@ -380,6 +402,8 @@ void startServer()
     }
 
     cout << "\nAll workers have been stopped." << endl;
+
+    reportUnfinishedJobs(queueId);
 
     cleanupIpc(queueId, resultQueueId, shmid, sharedData, semid);
 
