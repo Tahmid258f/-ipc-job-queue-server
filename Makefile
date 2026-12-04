@@ -55,7 +55,25 @@ bin/tests/%: src/%.cpp $(TEST_LIB_OBJ)
 test: $(SERVER) $(CLIENT) $(TEST_BINS)
 	sh tests/run_tests.sh
 
-.PHONY: all clean test-executor backend test
+API = bin/api_server
+API_SRC = src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp
+
+api: $(API)
+
+$(API): $(API_SRC)
+	mkdir -p bin
+	$(CXX) $(CXXFLAGS) $(API_SRC) -o $(API)
+
+DASHBOARD = bin/dashboard_reader
+DASHBOARD_SRC = src/dashboard_reader.cpp src/shared_memory.cpp src/semaphore.cpp
+
+dashboard: $(DASHBOARD)
+
+$(DASHBOARD): $(DASHBOARD_SRC)
+	mkdir -p bin
+	$(CXX) $(CXXFLAGS) $(DASHBOARD_SRC) -o $(DASHBOARD)
+
+.PHONY: all clean test-executor backend test api dashboard
 TEST_EXECUTOR = bin/test_job_executor
 
 TEST_EXECUTOR_SRC = src/test_job_executor.cpp src/job_executor.cpp

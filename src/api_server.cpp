@@ -200,6 +200,9 @@ int main()
         return 1;
     }
 
+    int reuse = 1;
+    setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+
     // Configure server address
     sockaddr_in serverAddress{};
 
@@ -208,7 +211,7 @@ int main()
     serverAddress.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
     // Bind socket to localhost
-    if (bind(serverSocket,
+    if (::bind(serverSocket,
              (struct sockaddr *)&serverAddress,
              sizeof(serverAddress)) == -1)
     {
@@ -301,7 +304,8 @@ int main()
                 statusLine = "HTTP/1.1 400 Bad Request";
                 responseBody = "Invalid job information.";
             }
-            else if (submitJob(queueId, job))
+            else if ((queueId = connectToMessageQueue()) != -1 &&
+                     submitJob(queueId, job))
             {
                 statusLine = "HTTP/1.1 200 OK";
                 responseBody =

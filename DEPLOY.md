@@ -63,6 +63,22 @@ The terminal client can also be used:
 ./bin/client
 ```
 
+## Optional programs
+
+```bash
+make api
+./bin/api_server
+```
+
+A second HTTP API on port 8080 written with plain sockets (`socket`, `bind`, `listen`, `accept`). It only accepts job submissions (form data: `jobType`, `priority`, `input`) and does not need asio.
+
+```bash
+make dashboard
+./bin/dashboard_reader
+```
+
+Reads shared memory once and writes `frontend/data.json`. The web page does not need it, because it reads `/api/dashboard` from the web API.
+
 ## Stop
 
 Press `Ctrl+C` in the server terminal. The server stops the workers and removes the message queue, shared memory and semaphore. Then stop the web API and the page server with `Ctrl+C`.
