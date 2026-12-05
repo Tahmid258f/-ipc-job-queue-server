@@ -7,7 +7,8 @@ Clients send jobs (Factorial, Prime Check, Summation, Sorting, Fibonacci, Sleep,
 ## Features
 
 - **Message queues:** a job queue (`mtype` = priority) and a result queue (`mtype` = client PID), so every client gets only its own results.
-- **Worker processes:** three workers created with `fork()`. Crashed workers are restarted after 2 seconds (at most 5 times), and the job they were running is marked FAILED.
+- **Worker processes:** three workers created with `fork()`. Crashed workers are restarted after 2 seconds (at most 5 times).
+- **Job retry:** a job whose worker or job process crashes is sent to the queue again, at most 2 times, then marked FAILED.
 - **Shared memory and semaphore:** a status board of every job (pending, running, done) and the workers, protected by a System V semaphore with `SEM_UNDO`.
 - **Signals:** Ctrl+C (SIGINT) shuts the server down cleanly, workers stop on SIGTERM, jobs time out after 10 seconds (SIGALRM) and can be cancelled (SIGUSR1).
 - **Scheduling:** Priority, FIFO and Priority with aging, switchable at run time, plus a comparison workload.
@@ -16,7 +17,7 @@ Clients send jobs (Factorial, Prime Check, Summation, Sorting, Fibonacci, Sleep,
 - **Race condition demo:** three workers add to one counter with and without the semaphore.
 - **IPC resource viewer:** the queues, shared memory and semaphore read live with `IPC_STAT`, like `ipcs`.
 - **Three web dashboards:** Overview, Client and Workers (see below).
-- **Tests:** `make test` (26 checks) and `make stress` (5 clients × 50 jobs).
+- **Tests:** `make test` (27 checks) and `make stress` (5 clients × 50 jobs).
 
 ## Requirements
 
@@ -80,7 +81,7 @@ Stop the server with Ctrl+C. It stops the workers and removes all IPC objects.
 Stop the server first.
 
 ```bash
-make test       # 26 checks; the web API test runs when bin/web_api is built
+make test       # 27 checks; the web API test runs when bin/web_api is built
 make stress     # 5 clients × 50 jobs: nothing lost, duplicated or wrong, IPC cleaned up
 ```
 

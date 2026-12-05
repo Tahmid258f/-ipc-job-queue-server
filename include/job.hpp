@@ -27,6 +27,7 @@ enum JobPriority
 #define JOB_TIMEOUT 10
 #define COUNT_TIMES 50000
 #define AGING_MS 1000
+#define MAX_RETRIES 2
 
 // Job types
 enum JobType
@@ -65,6 +66,7 @@ struct Job
     int cpuUs;
 
     int dependsOn;
+    int retryCount;
 };
 
 // System V message structure

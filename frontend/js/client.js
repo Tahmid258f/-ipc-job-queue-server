@@ -46,6 +46,7 @@ function createJobRow(jobId) {
     cancelButton.setAttribute("aria-label", "Cancel job " + jobId);
     cancelButton.addEventListener("click", () => cancelJob(jobId, cancelButton));
     statusWrap.appendChild(cancelButton);
+    statusWrap.appendChild(makeElement("span", "retry-note"));
 
     statusCell.appendChild(statusWrap);
     row.appendChild(statusCell);
@@ -98,6 +99,7 @@ function displayJobs(jobs) {
         setText(statusTag, job.status);
 
         cancelButton.hidden = job.status !== "RUNNING";
+        setText(cells[4].querySelector(".retry-note"), job.retryCount > 0 ? "retry " + job.retryCount + " of 2" : "");
 
         if (cancelButton.hidden) {
             cancelButton.disabled = false;

@@ -842,9 +842,31 @@ void runWorker(
             // Execute Job
             runJobWithTimeout(job, workerId, sharedData, semid, index);
             job.endMs = currentTimeMs();
-            sendResult(resultQueueId, job);
 
-            if (job.status == COMPLETED)
+            bool retry = job.status == FAILED &&
+                         string(job.result) == "Job process ended without a result" &&
+                         job.retryCount < MAX_RETRIES;
+
+            if (retry)
+            {
+                job.retryCount++;
+                job.status = PENDING;
+                job.workerId = 0;
+                job.workerPid = 0;
+                job.startMs = 0;
+                job.endMs = 0;
+                snprintf(job.result, sizeof(job.result), "Retry %d of %d after the job process crashed",
+                         job.retryCount, MAX_RETRIES);
+            }
+            else
+            {
+                sendResult(resultQueueId, job);
+            }
+
+            if (retry)
+                writeLog("Worker " + to_string(workerId) + " will retry Job " + to_string(job.jobId) + " (" +
+                         to_string(job.retryCount) + " of " + to_string(MAX_RETRIES) + ") because its process crashed");
+            else if (job.status == COMPLETED)
                 writeLog("Worker " + to_string(workerId) + " completed Job " + to_string(job.jobId) + ": " + job.result);
             else if (job.status == TIMED_OUT)
                 writeLog("Worker " + to_string(workerId) + " stopped Job " + to_string(job.jobId) + ": " + job.result);
@@ -870,7 +892,7 @@ void runWorker(
             {
                 sharedData->workers[index].completedJobs++;
             }
-            else if (job.status != CANCELLED)
+            else if (job.status != CANCELLED && !retry)
             {
                 sharedData->workers[index].failedJobs++;
             }
@@ -880,6 +902,29 @@ void runWorker(
             sharedData->workers[index].currentJobId = 0;
 
             unlockSharedMemory(semid);
+
+            if (retry)
+            {
+                JobMessage message{};
+                message.mtype = job.priority;
+                message.job = job;
+
+                if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) == -1)
+                {
+                    job.status = FAILED;
+                    job.endMs = currentTimeMs();
+                    snprintf(job.result, sizeof(job.result), "Job process crashed and the job queue was full for a retry");
+
+                    if (lockSharedMemory(semid))
+                    {
+                        updateJobInSharedMemory(sharedData, job);
+                        sharedData->workers[index].failedJobs++;
+                        unlockSharedMemory(semid);
+                    }
+
+                    sendResult(resultQueueId, job);
+                }
+            }
         }
         else if (errno == ENOMSG)
         {

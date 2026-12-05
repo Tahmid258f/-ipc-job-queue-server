@@ -267,11 +267,12 @@ pid_t startWorker(int workerNumber, SharedMemoryData *sharedData, int semid)
     return pid;
 }
 
-void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, int workerNumber)
+void failRunningJob(SharedMemoryData *sharedData, int semid, int queueId, int resultQueueId, int workerNumber)
 {
     int index = workerNumber - 1;
     Job job{};
     bool found = false;
+    bool retry = false;
 
     if (!lockSharedMemory(semid))
         return;
@@ -284,17 +285,35 @@ void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, 
         {
             if (sharedData->jobs[i].jobId == jobId)
             {
-                sharedData->jobs[i].status = FAILED;
-                sharedData->jobs[i].endMs = currentTimeMs();
-                snprintf(sharedData->jobs[i].result, sizeof(sharedData->jobs[i].result),
-                         "Worker crashed while running this job");
-                job = sharedData->jobs[i];
+                Job &boardJob = sharedData->jobs[i];
+
+                if (boardJob.retryCount < MAX_RETRIES)
+                {
+                    boardJob.retryCount++;
+                    boardJob.status = PENDING;
+                    boardJob.workerId = 0;
+                    boardJob.workerPid = 0;
+                    boardJob.startMs = 0;
+                    boardJob.endMs = 0;
+                    snprintf(boardJob.result, sizeof(boardJob.result),
+                             "Retry %d of %d after Worker %d crashed", boardJob.retryCount, MAX_RETRIES, workerNumber);
+                    retry = true;
+                }
+                else
+                {
+                    boardJob.status = FAILED;
+                    boardJob.endMs = currentTimeMs();
+                    snprintf(boardJob.result, sizeof(boardJob.result),
+                             "Worker crashed while running this job");
+                }
+
+                job = boardJob;
                 found = true;
                 break;
             }
         }
 
-        if (found)
+        if (found && !retry)
             sharedData->workers[index].failedJobs++;
 
         sharedData->workers[index].status = WORKER_IDLE;
@@ -302,6 +321,31 @@ void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, 
     }
 
     unlockSharedMemory(semid);
+
+    if (retry)
+    {
+        JobMessage message{};
+        message.mtype = job.priority;
+        message.job = job;
+
+        if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) != -1)
+        {
+            writeLog("Job " + to_string(job.jobId) + " will be retried (" + to_string(job.retryCount) + " of " +
+                     to_string(MAX_RETRIES) + ") because Worker " + to_string(workerNumber) + " crashed");
+            return;
+        }
+
+        job.status = FAILED;
+        job.endMs = currentTimeMs();
+        snprintf(job.result, sizeof(job.result), "Worker crashed and the job queue was full for a retry");
+
+        if (lockSharedMemory(semid))
+        {
+            updateJobInSharedMemory(sharedData, job);
+            sharedData->workers[index].failedJobs++;
+            unlockSharedMemory(semid);
+        }
+    }
 
     if (found)
     {
@@ -630,7 +674,7 @@ void startServer()
 
         if (crashed && !serverShutdownRequested && workerNumber > 0)
         {
-            failRunningJob(sharedData, semid, resultQueueId, workerNumber);
+            failRunningJob(sharedData, semid, queueId, resultQueueId, workerNumber);
 
             int index = workerNumber - 1;
 

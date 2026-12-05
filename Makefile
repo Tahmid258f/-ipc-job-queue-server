@@ -39,7 +39,7 @@ $(BACKEND): $(BACKEND_SRC) $(wildcard include/*.hpp)
 
 TEST_NAMES = test_job_executor test_job_manager test_execute_job test_worker test_worker_signal \
              test_semaphore test_shared_memory test_priority_queue test_worker_receive \
-             test_worker_queue test_shared_memory_reader test_job_timeout test_race test_scheduler test_ipc_info test_client_registry test_worker_restart test_word_count test_status_board test_dependencies
+             test_worker_queue test_shared_memory_reader test_job_timeout test_race test_scheduler test_ipc_info test_client_registry test_worker_restart test_word_count test_status_board test_dependencies test_retry
 TEST_BINS = $(TEST_NAMES:%=bin/tests/%)
 TEST_LIB_OBJ = build/worker.o build/job_manager.o build/job_executor.o build/shared_memory.o \
                build/semaphore.o build/logger.o
@@ -57,6 +57,10 @@ bin/tests/test_client_registry: tests/test_client_registry.cpp build/client_regi
 	$(CXX) $(CXXFLAGS) $< build/client_registry.o build/job_manager.o -o $@
 
 bin/tests/test_worker_restart: tests/test_worker_restart.cpp $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o -o $@
+
+bin/tests/test_retry: tests/test_retry.cpp $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o
 	mkdir -p bin/tests
 	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o -o $@
 

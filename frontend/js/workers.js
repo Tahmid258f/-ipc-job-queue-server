@@ -107,7 +107,7 @@ function displayWorkers(data) {
 
     setText(document.getElementById("restartNote"),
         "A crashed worker is restarted after " + data.restartDelayMs / 1000 + " seconds, at most " +
-        data.maxRestarts + " times. Its running job is marked FAILED.");
+        data.maxRestarts + " times. Its running job is sent to the queue again, at most 2 times.");
 }
 
 function displaySummary(data) {

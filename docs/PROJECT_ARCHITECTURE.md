@@ -84,6 +84,7 @@ Every System V message structure must begin with long mtype. The same structures
         long long endMs;       // set when it finishes
         int cpuUs;             // CPU time of the job's child process
         int dependsOn;         // job ID this job runs after, 0 = run now
+        int retryCount;        // how many times the job was sent again after a crash
     };
 
     struct JobMessage
@@ -114,6 +115,15 @@ Job type mapping:
 | 8 | Count | 1 = with the semaphore, 0 = without (race condition demo) |
 
 Job status: PENDING, RUNNING, COMPLETED, FAILED, CANCELLED, TIMED_OUT, WAITING (waiting for another job, see Job Dependencies).
+
+### Job Retry
+
+A job that fails only because a process crashed is sent to the queue again, at most `MAX_RETRIES` (2) times:
+
+- **Worker crashed** (for example `kill -9` on the worker): the server notices it in `waitpid`, finds the job the worker was running on the board, adds 1 to `retryCount`, marks it PENDING ("Retry 1 of 2 after Worker 1 crashed") and sends it to the job queue again. Another worker runs it.
+- **Only the job's own process crashed** (for example `pkill -9 -P <worker PID>`): the worker sees the pipe close without a result, marks the job PENDING ("Retry 1 of 2 after the job process crashed") and sends it to the queue again.
+
+In both cases the board is updated before `msgsnd`. After the last retry the job is FAILED as before. Jobs that fail because of their input (for example a missing file), time out, are cancelled or are stopped by a server shutdown are not retried. A retry does not count as a failed job for the worker; only the final failure does. The Client page shows "retry 1 of 2" next to the status.
 
 ### Job Dependencies ("run B after A")
 
@@ -216,7 +226,7 @@ Workers must remain active and wait for incoming jobs.
 
 They must not exit immediately after startup.
 
-Worker auto-restart: if a worker is killed or exits with an error while the server is running, the server marks the worker's running job as FAILED and sends that result to the client. It records the crash in shared memory (`lastExitReason`, e.g. "Killed by signal 9", and `lastExitMs`), sets the worker to RESTARTING and forks a new worker with the same number after `RESTART_DELAY_MS` (2 seconds). The new worker sets itself IDLE when it starts. Each worker is restarted at most `MAX_RESTARTS` (5) times; after that it stays CRASHED.
+Worker auto-restart: if a worker is killed or exits with an error while the server is running, the server sends the worker's running job to the queue again (see Job Retry); after the last retry it is marked FAILED and that result is sent to the client. It records the crash in shared memory (`lastExitReason`, e.g. "Killed by signal 9", and `lastExitMs`), sets the worker to RESTARTING and forks a new worker with the same number after `RESTART_DELAY_MS` (2 seconds). The new worker sets itself IDLE when it starts. Each worker is restarted at most `MAX_RESTARTS` (5) times; after that it stays CRASHED.
 
 The restart is done on the 500 ms timer tick (SIGALRM) in the supervisor loop. If every worker is down and waiting for a restart, the server waits with `pause()` instead of `waitpid()`. A restart that is still waiting when Ctrl+C arrives is cancelled.
 
@@ -399,7 +409,7 @@ Testing should cover:
 - IPC cleanup.
 - Worker process termination.
 
-Run all tests with `make test` (stop the server first). It runs 26 checks: the unit tests (including the word count test), the dependency test (a job waits on the board, runs only after the first job ends, an unknown job ID is refused, a job after a failed job fails without running), the status board test (a sent job is PENDING on the board, a refused job is taken off, the worker moves the same entry to COMPLETED), the queue tests, and server tests with a real server, two clients at the same time, worker crash and restart, graceful shutdown and IPC cleanup. If `bin/web_api` is built (`make backend`), it also runs `tests/test_web_api.py` against the real web API: two web clients, each sees and cancels only its own jobs, and the worker endpoint and log filter work.
+Run all tests with `make test` (stop the server first). It runs 27 checks: the retry test (a job whose process or worker is killed runs again and completes, a job that keeps crashing is FAILED after 2 retries, a job with bad input is not retried), the unit tests (including the word count test), the dependency test (a job waits on the board, runs only after the first job ends, an unknown job ID is refused, a job after a failed job fails without running), the status board test (a sent job is PENDING on the board, a refused job is taken off, the worker moves the same entry to COMPLETED), the queue tests, and server tests with a real server, two clients at the same time, worker crash and restart, graceful shutdown and IPC cleanup. If `bin/web_api` is built (`make backend`), it also runs `tests/test_web_api.py` against the real web API: two web clients, each sees and cancels only its own jobs, and the worker endpoint and log filter work.
 
 ### 13. Important Development Rules
 

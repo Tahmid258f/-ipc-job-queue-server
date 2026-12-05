@@ -106,6 +106,7 @@ else
 fi
 
 runTest test_dependencies
+runTest test_retry
 runTest test_worker_restart
 
 if [ -x bin/web_api ] && command -v python3 > /dev/null; then

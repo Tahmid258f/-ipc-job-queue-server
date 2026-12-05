@@ -318,6 +318,12 @@ input[aria-invalid="true"] {
     border-color: var(--bad);
 }
 
+.retry-note {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 .optional {
     color: var(--muted);
     font-weight: 400;

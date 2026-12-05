@@ -537,6 +537,7 @@ int main()
             item["status"] = jobStatusName(job.status);
             item["input"] = jobInput(job);
             item["dependsOn"] = job.dependsOn;
+            item["retryCount"] = job.retryCount;
             item["result"] = job.result;
             item["workerId"] = job.workerId;
             item["cpuUs"] = job.cpuUs;
@@ -821,6 +822,7 @@ int main()
             response["jobs"][count]["workerPid"] = job.workerPid;
             response["jobs"][count]["result"] = job.result;
             response["jobs"][count]["dependsOn"] = job.dependsOn;
+            response["jobs"][count]["retryCount"] = job.retryCount;
             response["jobs"][count]["submitMs"] = (double)job.submitMs;
             response["jobs"][count]["startMs"] = (double)job.startMs;
             response["jobs"][count]["endMs"] = (double)job.endMs;
