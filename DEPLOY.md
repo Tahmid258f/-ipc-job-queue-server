@@ -35,7 +35,15 @@ This builds and runs all test programs, starts a real server, checks that a clie
 
 ## Run
 
-Start every program from the **project root**. The server and the web API find the job queue with `ftok(".")`, so if they are started from different folders they use different queues and web jobs never reach the workers.
+The quickest way is one command from the project root:
+
+```bash
+make run
+```
+
+It builds the server, client and web API, starts the web API and the page server in the background, and runs the server in the same terminal. It prints the three dashboard URLs. Press `Ctrl+C` once to stop the server, the web API and the page server together. The web API output is in `logs/web_api.log`. It refuses to start if a server is already running or port 18080 or 8000 is in use.
+
+To start the programs by hand instead, follow the steps below. Start every program from the **project root**. The server and the web API find the job queue with `ftok(".")`, so if they are started from different folders they use different queues and web jobs never reach the workers.
 
 1. Start the server (terminal 1):
 

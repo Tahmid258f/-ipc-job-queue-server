@@ -29,11 +29,20 @@ Clients send jobs (Factorial, Prime Check, Summation, Sorting, Fibonacci, Sleep)
 ```bash
 make            # bin/server and bin/client
 make backend    # bin/web_api (Crow web API, needs asio)
+make run        # build everything and start it all (see Run)
 ```
 
 ## Run
 
-Start every program from the project root, because the IPC keys come from `ftok(".")`.
+The quickest way builds everything and starts the server, the web API and the page server in one terminal:
+
+```bash
+make run
+```
+
+Ctrl+C stops all three, and the server removes its IPC objects. The web API output goes to `logs/web_api.log`.
+
+To start them one by one instead, run each from the project root, because the IPC keys come from `ftok(".")`:
 
 ```bash
 ./bin/server                                        # terminal 1
@@ -97,6 +106,7 @@ The full output is in `build/test_output.log`.
 | Folder | Contents |
 |---|---|
 | `src/`, `include/` | Server, workers, client, IPC helpers, logger |
+| `run.sh` | Starts the server, web API and page server together (`make run`) |
 | `backend/src/api_server.cpp` | Crow web API |
 | `frontend/` | `index.html`, `client.html`, `workers.html`, CSS and JavaScript |
 | `tests/` | Test programs, `run_tests.sh`, `stress.sh`, `test_web_api.py` |

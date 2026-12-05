@@ -86,6 +86,9 @@ test: $(SERVER) $(CLIENT) $(TEST_BINS)
 stress: $(SERVER) bin/tests/stress_test
 	sh tests/stress.sh
 
+run: $(SERVER) $(CLIENT) $(BACKEND)
+	bash run.sh
+
 API = bin/api_server
 API_SRC = src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp
 
@@ -104,7 +107,7 @@ $(DASHBOARD): $(DASHBOARD_SRC) $(wildcard include/*.hpp)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(DASHBOARD_SRC) -o $(DASHBOARD)
 
-.PHONY: all clean test-executor backend test stress api dashboard
+.PHONY: all clean test-executor backend test stress api dashboard run
 TEST_EXECUTOR = bin/test_job_executor
 
 TEST_EXECUTOR_SRC = src/test_job_executor.cpp src/job_executor.cpp
