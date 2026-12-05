@@ -55,7 +55,13 @@ Start every program from the **project root**. The server and the web API find t
 python3 -m http.server 8000 --directory frontend
 ```
 
-Then open http://localhost:8000 in the browser.
+Then open the dashboards in the browser:
+
+- http://localhost:8000 (Overview: everything on one page)
+- http://localhost:8000/client.html (Client: send jobs and follow only your own)
+- http://localhost:8000/workers.html (Workers: live worker status, crashes and restarts)
+
+Each browser is a separate client on the Client page. To try two clients, open the page in a normal and a private window.
 
 The terminal client can also be used:
 

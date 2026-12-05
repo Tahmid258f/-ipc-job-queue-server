@@ -28,7 +28,7 @@ clean:
 	rm -rf build bin
 
 BACKEND = bin/web_api
-BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp src/semaphore.cpp src/cancel_job.cpp src/race_demo.cpp src/shared_access.cpp
+BACKEND_SRC = backend/src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp src/logger.cpp src/semaphore.cpp src/cancel_job.cpp src/race_demo.cpp src/shared_access.cpp src/ipc_info.cpp src/client_registry.cpp
 BACKEND_FLAGS = -isystem backend/external/Crow/include $(ASIO_FLAGS) -pthread
 
 backend: $(BACKEND)
@@ -39,7 +39,7 @@ $(BACKEND): $(BACKEND_SRC) $(wildcard include/*.hpp)
 
 TEST_NAMES = test_job_executor test_job_manager test_execute_job test_worker test_worker_signal \
              test_semaphore test_shared_memory test_priority_queue test_worker_receive \
-             test_worker_queue test_shared_memory_reader test_job_timeout test_race test_scheduler
+             test_worker_queue test_shared_memory_reader test_job_timeout test_race test_scheduler test_ipc_info test_client_registry test_worker_restart
 TEST_BINS = $(TEST_NAMES:%=bin/tests/%)
 TEST_LIB_OBJ = build/worker.o build/job_manager.o build/job_executor.o build/shared_memory.o \
                build/semaphore.o build/logger.o
@@ -47,6 +47,22 @@ TEST_LIB_OBJ = build/worker.o build/job_manager.o build/job_executor.o build/sha
 bin/tests/test_job_timeout: tests/test_job_timeout.cpp $(TEST_LIB_OBJ) build/cancel_job.o build/shared_access.o build/client_ipc.o
 	mkdir -p bin/tests
 	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/cancel_job.o build/shared_access.o build/client_ipc.o -o $@
+
+bin/tests/stress_test: tests/stress_test.cpp $(TEST_LIB_OBJ) build/client_ipc.o
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/client_ipc.o -o $@
+
+bin/tests/test_client_registry: tests/test_client_registry.cpp build/client_registry.o build/job_manager.o
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< build/client_registry.o build/job_manager.o -o $@
+
+bin/tests/test_worker_restart: tests/test_worker_restart.cpp $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o -o $@
+
+bin/tests/test_ipc_info: tests/test_ipc_info.cpp $(TEST_LIB_OBJ) build/ipc_info.o build/client_ipc.o
+	mkdir -p bin/tests
+	$(CXX) $(CXXFLAGS) $< $(TEST_LIB_OBJ) build/ipc_info.o build/client_ipc.o -o $@
 
 bin/tests/test_scheduler: tests/test_scheduler.cpp $(TEST_LIB_OBJ) build/shared_access.o build/client_ipc.o
 	mkdir -p bin/tests
@@ -67,6 +83,9 @@ bin/tests/%: src/%.cpp $(TEST_LIB_OBJ)
 test: $(SERVER) $(CLIENT) $(TEST_BINS)
 	sh tests/run_tests.sh
 
+stress: $(SERVER) bin/tests/stress_test
+	sh tests/stress.sh
+
 API = bin/api_server
 API_SRC = src/api_server.cpp src/job_manager.cpp src/client_ipc.cpp
 
@@ -85,7 +104,7 @@ $(DASHBOARD): $(DASHBOARD_SRC) $(wildcard include/*.hpp)
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(DASHBOARD_SRC) -o $(DASHBOARD)
 
-.PHONY: all clean test-executor backend test api dashboard
+.PHONY: all clean test-executor backend test stress api dashboard
 TEST_EXECUTOR = bin/test_job_executor
 
 TEST_EXECUTOR_SRC = src/test_job_executor.cpp src/job_executor.cpp

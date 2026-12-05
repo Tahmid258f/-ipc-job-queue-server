@@ -113,11 +113,15 @@ jobForm.addEventListener("submit", async function (event) {
     submitButton.textContent = "Sending...";
 
     try {
-        const response = await fetch("http://localhost:18080/api/jobs", {
+        const headers = { "Content-Type": "application/json" };
+
+        if (typeof clientHeaders === "function") {
+            Object.assign(headers, clientHeaders());
+        }
+
+        const response = await fetch("http://localhost:18080" + (jobForm.dataset.path || "/api/jobs"), {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: headers,
             body: JSON.stringify(jobData)
         });
 
@@ -145,52 +149,3 @@ jobForm.addEventListener("submit", async function (event) {
 });
 
 showHint();
-
-async function updateLogs() {
-    try {
-        const response = await fetch("http://localhost:18080/api/logs");
-
-        if (!response.ok) {
-            throw new Error("Failed to load logs");
-        }
-
-        const data = await response.json();
-        const logList = document.getElementById("logList");
-
-        if (data.logs.length === 0) {
-            logList.textContent = "No logs yet.";
-            return;
-        }
-
-        logList.textContent = "";
-
-        for (let i = data.logs.length - 1; i >= 0; i--) {
-            const text = data.logs[i];
-            const line = document.createElement("p");
-            const end = text.indexOf("] ");
-
-            if (text.startsWith("[") && end !== -1) {
-                const time = document.createElement("span");
-                time.className = "log-time";
-                time.textContent = text.slice(0, end + 1);
-                line.appendChild(time);
-                line.appendChild(document.createTextNode(text.slice(end + 1)));
-            }
-            else {
-                line.textContent = text;
-            }
-
-            if (text.includes("failed") || text.includes("crashed") || text.includes("terminated") || text.includes("Timed out")) {
-                line.className = "log-fail";
-            }
-
-            logList.appendChild(line);
-        }
-
-    } catch (error) {
-        console.log("Logs Error:", error);
-    }
-}
-
-updateLogs();
-setInterval(updateLogs, 2000);

@@ -150,9 +150,25 @@ header {
     color: var(--text);
 }
 
-.sidebar nav a.active {
+.sidebar nav a.active,
+.sidebar nav a[aria-current="page"] {
     background: var(--surface);
     color: var(--accent);
+}
+
+.page-nav {
+    margin-bottom: 16px;
+}
+
+.sidebar .page-nav a[aria-current="page"] {
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.section-nav {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
 }
 
 .main-content {
@@ -409,6 +425,86 @@ tbody tr:hover {
     background: #19190f;
 }
 
+.worker-tile.is-down {
+    border-color: #7f2d2d;
+    background: #1c1316;
+}
+
+.worker-detail-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.worker-now {
+    margin-top: 10px;
+    font-weight: 600;
+}
+
+.worker-detail-grid .worker-job {
+    font-size: 13px;
+}
+
+.worker-detail-grid .fact-list {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+#workerMessage {
+    margin: 0 0 16px;
+}
+
+#workerMessage:empty {
+    display: none;
+}
+
+.panel-note.restart-note {
+    margin-top: 14px;
+}
+
+.badge.badge-restarting {
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+
+.badge.badge-crashed {
+    background: var(--bad-bg);
+    color: var(--bad);
+}
+
+.panel-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.panel-top h2 {
+    margin-bottom: 0;
+}
+
+.inline-select {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.inline-select label {
+    margin: 0;
+}
+
+.inline-select select {
+    width: auto;
+}
+
+.input-cell {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .worker-top {
     display: flex;
     gap: 8px;
@@ -504,6 +600,78 @@ tbody tr:hover {
     color: var(--muted);
     max-width: 70ch;
     margin: -8px 0 18px;
+}
+
+.ipc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.ipc-card {
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    min-width: 0;
+}
+
+.ipc-card h3 {
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+.ipc-ids {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.meter {
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 12px;
+}
+
+.meter-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+}
+
+.meter-fill.full {
+    background: var(--warn);
+}
+
+.ipc-facts,
+.fact-list {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    font-size: 14px;
+}
+
+.ipc-facts dt,
+.fact-list dt {
+    color: var(--muted);
+}
+
+.ipc-facts dd,
+.fact-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ipc-grid.stale .ipc-card {
+    opacity: 0.45;
+}
+
+code {
+    font-family: var(--mono);
+    font-size: 0.92em;
 }
 
 .scheduler-row {
@@ -665,11 +833,13 @@ button.secondary:disabled {
 #jobs th,
 #jobs td {
     white-space: nowrap;
+    padding-left: 8px;
+    padding-right: 8px;
 }
 
 #jobs .result-cell {
     width: 100%;
-    min-width: 220px;
+    min-width: 120px;
     max-width: 0;
     white-space: normal;
 }
@@ -746,6 +916,10 @@ button.secondary:disabled {
 }
 
 @media (max-width: 900px) {
+    .ipc-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .scheduler-row {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -767,6 +941,7 @@ button.secondary:disabled {
         width: 100%;
         height: auto;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 12px;
         padding: 0 0 0 16px;
@@ -796,9 +971,26 @@ button.secondary:disabled {
         white-space: nowrap;
     }
 
-    .sidebar nav a.active {
+    .sidebar nav a.active,
+    .sidebar nav a[aria-current="page"] {
         background: none;
         border-bottom-color: var(--accent);
+    }
+
+    .page-nav {
+        margin: 0;
+    }
+
+    .section-nav {
+        padding-top: 0;
+        flex-basis: 100%;
+        margin-left: -16px;
+        border-top: 1px solid var(--line);
+    }
+
+    body:has(.section-nav) main section,
+    body:has(.section-nav) header {
+        scroll-margin-top: 132px;
     }
 
     .main-content {

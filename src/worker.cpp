@@ -718,6 +718,8 @@ void runWorker(
         sharedData->workers[index].status = WORKER_IDLE;
         sharedData->workers[index].currentJobId = 0;
         sharedData->workers[index].cancelJobId = 0;
+        sharedData->workers[index].startedMs = currentTimeMs();
+        sharedData->workers[index].restartAtMs = 0;
 
         unlockSharedMemory(semid);
     }
@@ -743,6 +745,7 @@ void runWorker(
             job.status = RUNNING;
             job.workerPid = getpid();
             job.startMs = currentTimeMs();
+            job.workerId = workerId;
 
             // Lock Shared Memory
             if (!lockSharedMemory(semid))

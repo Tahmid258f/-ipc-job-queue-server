@@ -37,6 +37,7 @@ function setServerStatus(online) {
     setText(status, online ? "Server online" : "Server offline");
 
     document.getElementById("worker-list").classList.toggle("stale", !online);
+    document.getElementById("ipcList").classList.toggle("stale", !online);
 }
 
 // ==================================
@@ -114,14 +115,16 @@ function displayWorkers(data) {
         const badge = tile.querySelector(".badge");
 
         tile.classList.toggle("is-busy", busy);
-        badge.className = "badge " + (busy ? "badge-busy" : "badge-idle");
+        badge.className = "badge badge-" + worker.status.toLowerCase();
         setText(badge, worker.status);
 
         setText(tile.querySelector(".worker-pid"),
             worker.pid ? "PID " + worker.pid : "Not started");
 
         setText(tile.querySelector(".worker-job"),
-            busy && worker.currentJobId ? "Running job " + worker.currentJobId : "Waiting for a job");
+            busy && worker.currentJobId ? "Running job " + worker.currentJobId :
+            worker.status === "RESTARTING" ? "Crashed, restarting soon" :
+            worker.status === "CRASHED" ? "Crashed too often, not restarted" : "Waiting for a job");
 
         setText(tile.querySelector(".worker-counts"),
             worker.completedJobs + " done · " + worker.failedJobs + " failed");
@@ -572,10 +575,118 @@ schedulerSelect.addEventListener("change", changeScheduler);
 document.getElementById("runWorkload").addEventListener("click", runWorkload);
 
 // ==================================
+// IPC RESOURCES
+// ==================================
+
+function pidName(pid, processes) {
+    if (pid === 0) {
+        return "none yet";
+    }
+
+    let name = "client";
+
+    if (pid === processes.server) {
+        name = "server";
+    }
+    else if (pid === processes.webApi) {
+        name = "web API";
+    }
+    else if (processes.workers.includes(pid)) {
+        name = "Worker " + (processes.workers.indexOf(pid) + 1);
+    }
+
+    return pid + " (" + name + ")";
+}
+
+function timeAgo(time, now) {
+    if (time === 0) {
+        return "";
+    }
+
+    return ", " + Math.max(now - time, 0) + " s ago";
+}
+
+function setFacts(card, facts) {
+    const list = card.querySelector(".ipc-facts");
+
+    if (list.children.length !== facts.length * 2) {
+        list.textContent = "";
+
+        facts.forEach(() => {
+            list.appendChild(makeElement("dt"));
+            list.appendChild(makeElement("dd", "mono"));
+        });
+    }
+
+    facts.forEach((fact, i) => {
+        setText(list.children[i * 2], fact[0]);
+        setText(list.children[i * 2 + 1], fact[1]);
+    });
+}
+
+function setIds(card, item) {
+    const key = "0x" + (item.key >>> 0).toString(16);
+    setText(card.querySelector(".ipc-ids"), "key " + key + " · id " + item.id + " · mode " + item.mode.toString(8));
+}
+
+function showQueue(card, queue, data) {
+    setIds(card, queue);
+
+    const fill = card.querySelector(".meter-fill");
+    fill.style.width = Math.min(queue.bytes / queue.maxBytes * 100, 100) + "%";
+    fill.classList.toggle("full", queue.capacity > 0 && queue.messages >= queue.capacity);
+
+    setFacts(card, [
+        ["Messages", queue.messages + " of " + queue.capacity],
+        ["Bytes", queue.bytes.toLocaleString() + " of " + queue.maxBytes.toLocaleString()],
+        ["Last send", pidName(queue.lastSendPid, data.processes) + timeAgo(queue.lastSendTime, data.now)],
+        ["Last receive", pidName(queue.lastReceivePid, data.processes) + timeAgo(queue.lastReceiveTime, data.now)]
+    ]);
+}
+
+function displayIpc(data) {
+    showQueue(document.getElementById("ipcJobQueue"), data.jobQueue, data);
+    showQueue(document.getElementById("ipcResultQueue"), data.resultQueue, data);
+
+    const memory = data.sharedMemory;
+    const memoryCard = document.getElementById("ipcMemory");
+
+    setIds(memoryCard, memory);
+    setFacts(memoryCard, [
+        ["Size", memory.size.toLocaleString() + " bytes"],
+        ["Attached", memory.attached + " processes"],
+        ["Created by", pidName(memory.creatorPid, data.processes)],
+        ["Last attach or detach", pidName(memory.lastPid, data.processes) + timeAgo(memory.lastAttachTime, data.now)]
+    ]);
+
+    const semaphore = data.semaphore;
+    const semaphoreCard = document.getElementById("ipcSemaphore");
+
+    setIds(semaphoreCard, semaphore);
+    setFacts(semaphoreCard, [
+        ["Value", semaphore.value + (semaphore.value === 1 ? " (unlocked)" : " (locked)")],
+        ["Waiting", semaphore.waiting + " processes"],
+        ["Last operation", pidName(semaphore.lastPid, data.processes) + timeAgo(semaphore.lastOperationTime, data.now)]
+    ]);
+}
+
+async function loadIpc() {
+    try {
+        const response = await fetch("http://localhost:18080/api/ipc");
+
+        if (response.ok) {
+            displayIpc(await response.json());
+        }
+    }
+    catch (error) {
+    }
+}
+
+// ==================================
 // NAVIGATION HIGHLIGHT
 // ==================================
 
-const navLinks = Array.from(document.querySelectorAll(".sidebar nav a"));
+const navLinks = Array.from(document.querySelectorAll(".sidebar .section-nav a"));
 
 function setActiveLink(id) {
     navLinks.forEach(link => {
@@ -650,3 +761,5 @@ updateActiveLink();
 loadDashboardData();
 
 setInterval(loadDashboardData, 1000);
+setInterval(loadIpc, 1000);
+loadIpc();

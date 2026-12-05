@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worker Dashboard · IPC Job Queue Server</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/style.css?v=2">
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <p class="brand">IPC SERVER</p>
+
+        <nav class="page-nav" aria-label="Dashboards">
+            <a href="index.html">Overview</a>
+            <a href="client.html">Client</a>
+            <a href="workers.html" aria-current="page">Workers</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header id="dashboard">
+            <div>
+                <h1>Worker Dashboard</h1>
+                <p>Live status of the worker processes, read from shared memory every second</p>
+            </div>
+            <span class="status" id="serverStatus" role="status">Connecting</span>
+        </header>
+
+        <section class="summary" aria-label="Worker summary">
+
+            <div class="summary-item">
+                <p class="summary-label">Running</p>
+                <p class="summary-value"><span id="sumAlive">-</span> <span class="summary-note" id="sumBusy"></span></p>
+            </div>
+
+            <div class="summary-item">
+                <p class="summary-label">Restarts</p>
+                <p class="summary-value" id="sumRestarts">-</p>
+            </div>
+
+            <div class="summary-item">
+                <p class="summary-label">Completed</p>
+                <p class="summary-value" id="sumCompleted">-</p>
+            </div>
+
+            <div class="summary-item">
+                <p class="summary-label">Failed</p>
+                <p class="summary-value" id="sumFailed">-</p>
+            </div>
+
+        </section>
+
+        <section class="worker-section" id="worker-status">
+
+            <h2>Workers</h2>
+
+            <p class="form-message error" id="workerMessage" role="status"></p>
+
+            <div id="worker-list" class="worker-grid worker-detail-grid">
+            </div>
+
+            <p class="panel-note restart-note" id="restartNote"></p>
+
+        </section>
+
+        <section class="panel" id="recent-jobs">
+
+            <h2>Recent Jobs</h2>
+
+            <div class="table-wrap" tabindex="0" aria-label="Recent jobs table">
+                <table>
+                    <caption class="visually-hidden">Jobs the workers finished, newest first</caption>
+                    <thead>
+                        <tr>
+                            <th>Job ID</th>
+                            <th>Worker</th>
+                            <th>Type</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Wait</th>
+                            <th>Run time</th>
+                            <th>CPU</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="recentJobs">
+                        <tr class="empty-row">
+                            <td colspan="8">No finished jobs yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <section class="panel" id="activity-logs">
+
+            <div class="panel-top">
+                <h2>Worker Activity</h2>
+
+                <div class="form-group inline-select">
+                    <label for="logWorker">Show</label>
+                    <select id="logWorker">
+                        <option value="all">All workers</option>
+                        <option value="1">Worker 1</option>
+                        <option value="2">Worker 2</option>
+                        <option value="3">Worker 3</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="logList" class="log-list" data-path="/api/logs?worker=all" tabindex="0"
+                aria-label="Worker activity log, newest first">
+                No logs yet.
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="js/common.js?v=2"></script>
+    <script src="js/logs.js?v=2"></script>
+    <script src="js/workers.js?v=2"></script>
+
+</body>
+</html>

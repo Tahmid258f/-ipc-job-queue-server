@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IPC Job Queue Server</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 
 <body>
@@ -14,11 +14,18 @@
     <aside class="sidebar">
         <p class="brand">IPC SERVER</p>
 
-        <nav aria-label="Sections">
+        <nav class="page-nav" aria-label="Dashboards">
+            <a href="index.html" aria-current="page">Overview</a>
+            <a href="client.html">Client</a>
+            <a href="workers.html">Workers</a>
+        </nav>
+
+        <nav class="section-nav" aria-label="Sections">
             <a class="active" href="#dashboard" aria-current="true">Dashboard</a>
             <a href="#worker-status">Workers</a>
             <a href="#scheduling">Scheduling</a>
             <a href="#race">Race Demo</a>
+            <a href="#ipc">IPC Resources</a>
             <a href="#submit">Submit Job</a>
             <a href="#jobs">Jobs</a>
             <a href="#activity-logs">Activity Logs</a>
@@ -149,7 +156,7 @@
             <h2>Race Condition Demo</h2>
 
             <p class="panel-note">
-                Each of the 3 workers adds 1 to the same counter in shared memory 200,000 times.
+                Each of the 3 workers adds 1 to the same counter in shared memory 50,000 times.
                 With the semaphore only one worker changes it at a time.
             </p>
 
@@ -170,6 +177,47 @@
                     <p class="race-value">-</p>
                     <p class="race-note">Not run yet</p>
                 </div>
+            </div>
+
+        </section>
+
+        <section class="panel" id="ipc">
+
+            <h2>IPC Resources</h2>
+
+            <p class="panel-note">
+                Read from the kernel every second with <code>msgctl</code>, <code>shmctl</code> and
+                <code>semctl</code> (<code>IPC_STAT</code>), like <code>ipcs</code> in the terminal.
+            </p>
+
+            <div class="ipc-grid" id="ipcList">
+
+                <article class="ipc-card" id="ipcJobQueue">
+                    <h3>Job queue</h3>
+                    <p class="ipc-ids mono">-</p>
+                    <div class="meter" aria-hidden="true"><span class="meter-fill"></span></div>
+                    <dl class="ipc-facts"></dl>
+                </article>
+
+                <article class="ipc-card" id="ipcResultQueue">
+                    <h3>Result queue</h3>
+                    <p class="ipc-ids mono">-</p>
+                    <div class="meter" aria-hidden="true"><span class="meter-fill"></span></div>
+                    <dl class="ipc-facts"></dl>
+                </article>
+
+                <article class="ipc-card" id="ipcMemory">
+                    <h3>Shared memory</h3>
+                    <p class="ipc-ids mono">-</p>
+                    <dl class="ipc-facts"></dl>
+                </article>
+
+                <article class="ipc-card" id="ipcSemaphore">
+                    <h3>Semaphore</h3>
+                    <p class="ipc-ids mono">-</p>
+                    <dl class="ipc-facts"></dl>
+                </article>
+
             </div>
 
         </section>
@@ -263,8 +311,9 @@
 
     </main>
 
-    <script src="js/app.js"></script>
-    <script src="script.js"></script>
+    <script src="js/logs.js?v=2"></script>
+    <script src="js/app.js?v=2"></script>
+    <script src="script.js?v=2"></script>
 
 </body>
 </html>

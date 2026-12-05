@@ -143,7 +143,33 @@ int createResultQueue()
     return resultQueueId;
 }
 
-const int MAX_RESTARTS = 5;
+string exitReason(int status)
+{
+    if (WIFSIGNALED(status))
+        return "Killed by signal " + to_string(WTERMSIG(status));
+
+    if (WIFEXITED(status))
+        return "Exited with code " + to_string(WEXITSTATUS(status));
+
+    return "Stopped";
+}
+
+void markWorkerExit(SharedMemoryData *sharedData, int semid, int index, WorkerStatus status,
+                    const string &reason, long long restartAtMs)
+{
+    if (!lockSharedMemory(semid))
+        return;
+
+    WorkerInfo &worker = sharedData->workers[index];
+
+    worker.status = status;
+    worker.currentJobId = 0;
+    worker.lastExitMs = currentTimeMs();
+    worker.restartAtMs = restartAtMs;
+    snprintf(worker.lastExitReason, sizeof(worker.lastExitReason), "%s", reason.c_str());
+
+    unlockSharedMemory(semid);
+}
 
 pid_t startWorker(int workerNumber, SharedMemoryData *sharedData, int semid)
 {
@@ -176,6 +202,7 @@ void failRunningJob(SharedMemoryData *sharedData, int semid, int resultQueueId, 
             if (sharedData->jobs[i].jobId == jobId)
             {
                 sharedData->jobs[i].status = FAILED;
+                sharedData->jobs[i].endMs = currentTimeMs();
                 snprintf(sharedData->jobs[i].result, sizeof(sharedData->jobs[i].result),
                          "Worker crashed while running this job");
                 job = sharedData->jobs[i];
@@ -308,6 +335,11 @@ void startServer()
         sharedData->workers[i].completedJobs = 0;
         sharedData->workers[i].failedJobs = 0;
         sharedData->workers[i].cancelJobId = 0;
+        sharedData->workers[i].restartCount = 0;
+        sharedData->workers[i].startedMs = 0;
+        sharedData->workers[i].lastExitMs = 0;
+        sharedData->workers[i].restartAtMs = 0;
+        sharedData->workers[i].lastExitReason[0] = '\0';
     }
 
     // Create Semaphore
@@ -355,12 +387,31 @@ void startServer()
 
     bool shutdownSent = false;
     int terminatedWorkers = 0;
+    int waitingRestarts = 0;
+    long long restartAt[MAX_WORKERS] = {0};
 
     setAgingTimer(500);
 
     // Wait for SIGINT, then stop and collect all workers
-    while (terminatedWorkers < workerCount)
+    while (terminatedWorkers < workerCount || waitingRestarts > 0)
     {
+        if (serverShutdownRequested && waitingRestarts > 0)
+        {
+            for (int i = 0; i < workerCount; i++)
+            {
+                if (restartAt[i] > 0)
+                {
+                    restartAt[i] = 0;
+                    writeLog("Worker " + to_string(i + 1) + " was not restarted because the server is shutting down");
+                }
+            }
+
+            waitingRestarts = 0;
+
+            if (terminatedWorkers == workerCount)
+                break;
+        }
+
         if (serverShutdownRequested && !shutdownSent)
         {
             cout << "\nServer shutting down Workers..." << endl;
@@ -379,8 +430,13 @@ void startServer()
             setAgingTimer(0);
         }
 
-        int status;
-        pid_t result = waitpid(-1, &status, 0);
+        int status = 0;
+        pid_t result;
+
+        if (terminatedWorkers < workerCount)
+            result = waitpid(-1, &status, 0);
+        else
+            result = pause();
 
         if (result == -1)
         {
@@ -392,6 +448,44 @@ void startServer()
 
                     if (sharedData->schedulerMode == SCHEDULER_AGING && !serverShutdownRequested)
                         ageWaitingJobs(queueId);
+
+                    long long now = currentTimeMs();
+
+                    for (int i = 0; i < workerCount && !serverShutdownRequested; i++)
+                    {
+                        if (restartAt[i] == 0 || now < restartAt[i])
+                            continue;
+
+                        restartAt[i] = 0;
+                        waitingRestarts--;
+
+                        if (lockSharedMemory(semid))
+                        {
+                            sharedData->workers[i].restartCount = restartCount[i] + 1;
+                            unlockSharedMemory(semid);
+                        }
+
+                        pid_t pid = startWorker(i + 1, sharedData, semid);
+
+                        if (pid > 0)
+                        {
+                            workerPids[i] = pid;
+                            restartCount[i]++;
+                            terminatedWorkers--;
+
+                            cout << "Restarted Worker " << i + 1
+                                 << " with PID: " << pid << endl;
+
+                            writeLog("Restarted Worker " + to_string(i + 1) + " with PID " + to_string(pid) +
+                                     " (restart " + to_string(restartCount[i]) + " of " + to_string(MAX_RESTARTS) + ")");
+                        }
+                        else
+                        {
+                            cerr << "Failed to restart Worker " << i + 1 << endl;
+                            writeLog("Failed to restart Worker " + to_string(i + 1));
+                            markWorkerExit(sharedData, semid, i, WORKER_CRASHED, "Could not be restarted", 0);
+                        }
+                    }
                 }
 
                 continue;
@@ -460,28 +554,17 @@ void startServer()
                      << " crashed too many times. Not restarting." << endl;
 
                 writeLog("Worker " + to_string(workerNumber) + " crashed too many times, not restarted");
+                markWorkerExit(sharedData, semid, index, WORKER_CRASHED, exitReason(status), 0);
                 continue;
             }
 
-            pid_t pid = startWorker(workerNumber, sharedData, semid);
+            restartAt[index] = currentTimeMs() + RESTART_DELAY_MS;
+            waitingRestarts++;
 
-            if (pid > 0)
-            {
-                workerPids[index] = pid;
-                restartCount[index]++;
-                terminatedWorkers--;
+            markWorkerExit(sharedData, semid, index, WORKER_RESTARTING, exitReason(status), restartAt[index]);
 
-                cout << "Restarted Worker " << workerNumber
-                     << " with PID: " << pid << endl;
-
-                writeLog("Restarted Worker " + to_string(workerNumber) + " with PID " + to_string(pid) +
-                         " (restart " + to_string(restartCount[index]) + " of " + to_string(MAX_RESTARTS) + ")");
-            }
-            else
-            {
-                cerr << "Failed to restart Worker " << workerNumber << endl;
-                writeLog("Failed to restart Worker " + to_string(workerNumber));
-            }
+            writeLog("Worker " + to_string(workerNumber) + " will restart in " +
+                     to_string(RESTART_DELAY_MS / 1000) + " seconds");
         }
     }
 

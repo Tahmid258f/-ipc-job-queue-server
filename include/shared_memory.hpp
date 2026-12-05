@@ -11,8 +11,13 @@ const int MAX_WORKERS = 3;
 enum WorkerStatus
 {
     WORKER_IDLE,
-    WORKER_BUSY
+    WORKER_BUSY,
+    WORKER_RESTARTING,
+    WORKER_CRASHED
 };
+
+const int MAX_RESTARTS = 5;
+const int RESTART_DELAY_MS = 2000;
 
 enum SchedulerMode
 {
@@ -31,6 +36,12 @@ struct WorkerInfo
     int completedJobs;
     int failedJobs;
     int cancelJobId;
+
+    int restartCount;
+    long long startedMs;
+    long long lastExitMs;
+    long long restartAtMs;
+    char lastExitReason[64];
 };
 
 // Shared Memory Structure

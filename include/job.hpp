@@ -24,7 +24,7 @@ enum JobPriority
 #define MAX_FIBONACCI 44
 #define MAX_SLEEP 60
 #define JOB_TIMEOUT 10
-#define COUNT_TIMES 200000
+#define COUNT_TIMES 50000
 #define AGING_MS 1000
 
 // Job types
@@ -55,6 +55,7 @@ struct Job
     char result[256];
 
     int workerPid;
+    int workerId;
 
     long long submitMs;
     long long startMs;

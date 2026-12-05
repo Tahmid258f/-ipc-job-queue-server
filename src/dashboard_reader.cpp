@@ -57,6 +57,8 @@ const char* getWorkerStatusName(WorkerStatus status)
     {
         case WORKER_IDLE: return "IDLE";
         case WORKER_BUSY: return "BUSY";
+        case WORKER_RESTARTING: return "RESTARTING";
+        case WORKER_CRASHED: return "CRASHED";
         default: return "UNKNOWN";
     }
 }

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Client Dashboard · IPC Job Queue Server</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/style.css?v=2">
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <p class="brand">IPC SERVER</p>
+
+        <nav class="page-nav" aria-label="Dashboards">
+            <a href="index.html">Overview</a>
+            <a href="client.html" aria-current="page">Client</a>
+            <a href="workers.html">Workers</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header id="dashboard">
+            <div>
+                <h1>Client Dashboard</h1>
+                <p id="clientInfo">Connecting to the web API...</p>
+            </div>
+            <span class="status" id="serverStatus" role="status">Connecting</span>
+        </header>
+
+        <section class="summary" aria-label="Your jobs">
+
+            <div class="summary-item">
+                <p class="summary-label">Waiting</p>
+                <p class="summary-value" id="sumPending">-</p>
+            </div>
+
+            <div class="summary-item">
+                <p class="summary-label">Running</p>
+                <p class="summary-value" id="sumRunning">-</p>
+            </div>
+
+            <div class="summary-item">
+                <p class="summary-label">Completed</p>
+                <p class="summary-value" id="sumCompleted">-</p>
+            </div>
+
+            <div class="summary-item">
+                <p class="summary-label">Failed or stopped</p>
+                <p class="summary-value" id="sumFailed">-</p>
+            </div>
+
+        </section>
+
+        <div class="work-area">
+
+            <section class="panel" id="submit">
+
+                <h2>Submit Job</h2>
+
+                <form id="jobForm" data-path="/api/client/jobs" novalidate>
+
+                    <div class="form-group">
+                        <label for="jobType">Job Type</label>
+                        <select id="jobType">
+                            <option value="1">Factorial</option>
+                            <option value="2">Prime Check</option>
+                            <option value="3">Summation</option>
+                            <option value="4">Sorting</option>
+                            <option value="5">Fibonacci</option>
+                            <option value="6">Sleep</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="jobValue">Input</label>
+                        <input type="text" id="jobValue" inputmode="numeric" autocomplete="off"
+                            aria-describedby="jobHint jobError">
+                        <p class="field-hint" id="jobHint">A whole number from 0 to 20</p>
+                        <p class="field-error" id="jobError"></p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="priority">Priority</label>
+                        <select id="priority">
+                            <option value="1">High</option>
+                            <option value="2" selected>Normal</option>
+                            <option value="3">Low</option>
+                        </select>
+                    </div>
+
+                    <button id="submitJob" type="submit">Submit Job</button>
+
+                    <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
+
+                </form>
+
+            </section>
+
+            <section class="panel" id="jobs">
+
+                <h2>My Jobs</h2>
+
+                <p class="panel-note">
+                    Only jobs sent from this browser are shown. Running jobs can be cancelled.
+                </p>
+
+                <div class="table-wrap" tabindex="0" aria-label="My jobs table">
+                    <table>
+                        <caption class="visually-hidden">Your jobs, newest first</caption>
+                        <thead>
+                            <tr>
+                                <th>Job ID</th>
+                                <th>Type</th>
+                                <th>Input</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Wait</th>
+                                <th>Run time</th>
+                                <th>Result</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="job-results">
+                            <tr class="empty-row">
+                                <td colspan="8">You have not sent any jobs yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </section>
+
+        </div>
+
+    </main>
+
+    <script src="js/common.js?v=2"></script>
+    <script src="js/client.js?v=2"></script>
+    <script src="js/app.js?v=2"></script>
+
+</body>
+</html>

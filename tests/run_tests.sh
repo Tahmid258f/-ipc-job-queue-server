@@ -49,6 +49,7 @@ runTest test_execute_job
 runTest test_worker
 runTest test_worker_signal
 runTest test_semaphore
+runTest test_client_registry
 runTest test_shared_memory
 
 echo "Queue tests"
@@ -95,6 +96,30 @@ fi
 runTest test_job_timeout
 runTest test_race
 runTest test_scheduler
+runTest test_ipc_info
+runTest test_worker_restart
+
+if [ -x bin/web_api ] && command -v python3 > /dev/null; then
+    WEB_API_PID=""
+
+    if ! pgrep -f "bin/web_api" > /dev/null; then
+        ./bin/web_api >> $LOG 2>&1 &
+        WEB_API_PID=$!
+    fi
+
+    if python3 tests/test_web_api.py >> $LOG 2>&1; then
+        checkResult web_api_clients_and_workers yes
+    else
+        checkResult web_api_clients_and_workers no
+    fi
+
+    if [ -n "$WEB_API_PID" ]; then
+        kill $WEB_API_PID
+        wait $WEB_API_PID 2> /dev/null
+    fi
+else
+    echo "  SKIP  web_api_clients_and_workers (build bin/web_api with make backend)"
+fi
 
 kill -INT $SERVER_PID
 wait $SERVER_PID

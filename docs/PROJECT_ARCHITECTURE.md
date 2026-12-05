@@ -26,7 +26,7 @@
 - Synchronization: System V Semaphore (with SEM_UNDO)
 - Signal Handling: SIGINT (server), SIGTERM (workers)
 - Web API: Crow (port 18080) and a raw-socket HTTP server (port 8080)
-- Web Dashboard: HTML, CSS and JavaScript
+- Web Dashboards: HTML, CSS and JavaScript (Overview, Client and Worker pages)
 
 ### 3. System Architecture
 
@@ -77,6 +77,7 @@ Every System V message structure must begin with long mtype. The same structures
         char result[256];
 
         int workerPid;
+        int workerId;          // number of the worker that ran the job (1-3)
 
         long long submitMs;    // set when the job is sent
         long long startMs;     // set when a worker takes it
@@ -199,7 +200,11 @@ Workers must remain active and wait for incoming jobs.
 
 They must not exit immediately after startup.
 
-Worker auto-restart: if a worker is killed or exits with an error while the server is running, the server marks the worker's running job as FAILED, sends that result to the client and forks a new worker with the same number. Each worker is restarted at most 5 times.
+Worker auto-restart: if a worker is killed or exits with an error while the server is running, the server marks the worker's running job as FAILED and sends that result to the client. It records the crash in shared memory (`lastExitReason`, e.g. "Killed by signal 9", and `lastExitMs`), sets the worker to RESTARTING and forks a new worker with the same number after `RESTART_DELAY_MS` (2 seconds). The new worker sets itself IDLE when it starts. Each worker is restarted at most `MAX_RESTARTS` (5) times; after that it stays CRASHED.
+
+The restart is done on the 500 ms timer tick (SIGALRM) in the supervisor loop. If every worker is down and waiting for a restart, the server waits with `pause()` instead of `waitpid()`. A restart that is still waiting when Ctrl+C arrives is cancelled.
+
+Worker status values: IDLE, BUSY, RESTARTING (crashed, will be restarted), CRASHED (crashed too often, not restarted).
 
 Cleanup (`cleanup.cpp`):
 
@@ -223,11 +228,17 @@ Shared memory structure:
     {
         int workerId;
         int pid;
-        WorkerStatus status;   // WORKER_IDLE or WORKER_BUSY
+        WorkerStatus status;   // WORKER_IDLE, WORKER_BUSY, WORKER_RESTARTING or WORKER_CRASHED
         int currentJobId;
         int completedJobs;
         int failedJobs;
         int cancelJobId;       // set by the web API to cancel a running job
+
+        int restartCount;      // set by the server when it restarts this worker
+        long long startedMs;   // set by the worker when it starts
+        long long lastExitMs;  // when the worker last crashed
+        long long restartAtMs; // when the server will restart it
+        char lastExitReason[64];
     };
 
     struct SharedMemoryData
@@ -244,11 +255,60 @@ Shared memory structure:
 
 The web page has a "Race Condition Demo" card. `POST /api/race` with `{"lock": true}` or `{"lock": false}` resets `raceCounter` and sends 3 Count jobs, one for each worker.
 
-Each Count job waits until all 3 have started (`raceReady`), then adds 1 to `raceCounter` 200,000 times as a separate read and write. With the semaphore each read and write happens inside a lock, so the total is always 600,000. Without it, workers read the same value and overwrite each other, and many updates are lost (about 200,000 of 600,000 survive on a multi-core machine). Normal jobs always use the semaphore.
+Each Count job waits until all 3 have started (`raceReady`), then adds 1 to `raceCounter` 50,000 times (`COUNT_TIMES`) as a separate read and write. With the semaphore each read and write happens inside a lock, so the total is always 150,000. Without it, workers read the same value and overwrite each other, and many updates are lost on a multi-core machine. With the lock the run takes about 4 seconds on Ubuntu (600,000 lock and unlock calls with 3 processes waiting on each other); the count was lowered from 200,000 so it stays well under the 10-second job timeout. Normal jobs always use the semaphore.
 
 When the job list is full, the oldest finished job is removed to make room. Running jobs are never removed.
 
 The web API reads this structure (read-only, under the semaphore) for `GET /api/dashboard`.
+
+### Stress Test
+
+`make stress` (stop the server first) starts a server and runs `bin/tests/stress_test`: 5 client processes are forked, and each sends 50 jobs (Factorial, Prime Check, Summation and Fibonacci, all three priorities) as fast as the queue accepts them while reading its own results at the same time. It checks that:
+
+- all 250 jobs were sent and every job got exactly one result (none lost, none duplicated, none delivered to the wrong client);
+- every result is correct (compared with the same functions the worker uses);
+- the server log has no dropped results;
+- after SIGINT the server shuts down cleanly and the job queue, result queue, shared memory and semaphore no longer exist.
+
+Each client sends and receives in one loop. If it sent all its jobs first, the result queue could fill up while every client waits to send, and workers would drop results.
+
+On macOS (3-job queue) the 250 jobs take about 0.25 s; on Ubuntu about 0.05 s.
+
+### Web Dashboards
+
+The web page has three dashboards. All of them read the real system through the web API (`bin/web_api`, port 18080) and refresh every second.
+
+| Page | File | Shows |
+|---|---|---|
+| Overview | `index.html` | Everything: workers, scheduling, race demo, IPC resources, all jobs, logs |
+| Client | `client.html` | Job form and only this client's jobs, with status, wait time, run time and result; Cancel for running jobs |
+| Workers | `workers.html` | Each worker's PID, status, uptime, current job and how long it has run, completed and failed jobs, restarts and the last crash; recent jobs per worker; worker log with a filter |
+
+**Client identity.** Every job sent by the web API carries the web API's PID as `clientId`, because that is the result queue `mtype` the web API reads. So the result queue cannot tell two browsers apart. Ownership is kept in the web API instead (`client_registry.cpp`):
+
+1. When the Client page opens for the first time, it calls `POST /api/clients` and gets a client number and a random 32-character token (from `/dev/urandom`). The page keeps both in `localStorage`, so each browser is one client.
+2. Every client request sends the token in the `X-Client-Token` header. A missing or unknown token gets `401`.
+3. `POST /api/client/jobs` sends the job like `/api/jobs` and records the client as its owner.
+4. `GET /api/client/jobs` returns only that client's jobs. The status comes from the result the web API received (final), else from shared memory (RUNNING), else the job is still in the queue (PENDING).
+5. `POST /api/client/jobs/<id>/cancel` returns `404` if the job belongs to another client, `409` if it is not running, and otherwise cancels it like the Overview page does.
+
+The registry is kept in the web API's memory. If the web API is restarted, the Client page gets `401`, registers again and starts with an empty list.
+
+**Worker data.** `GET /api/workers` copies shared memory under the semaphore and returns each worker with its status name, the job it is running (with run time so far), counters, restart count and last crash, plus the last 20 finished jobs with the worker that ran them. `GET /api/logs?worker=all` returns only lines about workers, and `?worker=2` only lines about Worker 2.
+
+The Overview page still uses the same endpoints as before (`/api/jobs`, `/api/jobs/<id>/cancel`, `/api/dashboard`). It is the operator view and can cancel any job.
+
+### IPC Resource Viewer
+
+The "IPC Resources" section of the web page shows the four IPC objects live, like `ipcs`. `GET /api/ipc` reads them with `IPC_STAT` (`ipc_info.cpp`):
+
+| Object | Shown |
+|---|---|
+| Job queue, Result queue (`msgctl`) | key, id, mode, messages and bytes in the queue, capacity, last sender and receiver PID and time |
+| Shared memory (`shmctl`) | key, id, mode, size, number of attached processes, creator PID, last attach/detach PID and time |
+| Semaphore (`semctl`) | key, id, mode, value (1 = unlocked, 0 = locked), processes waiting (`GETNCNT`), last PID (`GETPID`) and time |
+
+PIDs are named: server (creator of the shared memory), Worker 1-3, web API or client. The attach count is 4 when idle (server and 3 workers) and goes up by one for each running job, because the job's child process inherits the attachment after `fork()`.
 
 ### 9. Logging
 
@@ -276,7 +336,7 @@ The shutdown sequence:
 1. Server receives SIGINT (Ctrl+C). The handler only sets a flag.
 2. Server sends SIGTERM to all workers.
 3. Each worker stops its current job (the job's child process is killed and the job is marked FAILED) and exits.
-4. Server reaps child processes using waitpid() and reports each exit status.
+4. Server reaps child processes using waitpid() and reports each exit status. Restarts that were still waiting are cancelled.
 5. Jobs still waiting in the Job Queue are listed and logged as not run.
 6. Shared memory is detached and removed.
 7. Semaphore is removed.
@@ -313,7 +373,7 @@ Testing should cover:
 - IPC cleanup.
 - Worker process termination.
 
-Run all tests with `make test` (stop the server first). It runs 19 checks: the unit tests, the queue tests, and server tests with a real server, two clients at the same time, graceful shutdown and IPC cleanup.
+Run all tests with `make test` (stop the server first). It runs 23 checks: the unit tests, the queue tests, and server tests with a real server, two clients at the same time, worker crash and restart, graceful shutdown and IPC cleanup. If `bin/web_api` is built (`make backend`), it also runs `tests/test_web_api.py` against the real web API: two web clients, each sees and cancels only its own jobs, and the worker endpoint and log filter work.
 
 ### 13. Important Development Rules
 
