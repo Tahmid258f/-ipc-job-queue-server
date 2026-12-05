@@ -318,6 +318,11 @@ input[aria-invalid="true"] {
     border-color: var(--bad);
 }
 
+.optional {
+    color: var(--muted);
+    font-weight: 400;
+}
+
 .field-hint {
     margin-top: 6px;
     color: var(--muted);
@@ -552,6 +557,11 @@ tbody tr:hover {
 .badge-running {
     background: var(--warn-bg);
     color: var(--warn);
+}
+
+.badge-waiting {
+    background: var(--line);
+    color: #93c5fd;
 }
 
 .badge-failed,

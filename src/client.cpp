@@ -16,6 +16,7 @@ void displayJobTypes()
     cout << "4. Sorting" << endl;
     cout << "5. Fibonacci" << endl;
     cout << "6. Sleep (seconds)" << endl;
+    cout << "7. Word Count (file path)" << endl;
 }
 
 // Display available priorities
@@ -63,9 +64,12 @@ Job createClientJob(int clientId)
     );
 
     // Take input according to job type
-    if (job.jobType == SORTING)
+    if (hasTextInput(job.jobType))
     {
-        cout << "Enter numbers separated by spaces: ";
+        if (job.jobType == SORTING)
+            cout << "Enter numbers separated by spaces: ";
+        else
+            cout << "Enter file path (for example samples/sample.txt): ";
 
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
         cin.getline(job.inputData, sizeof(job.inputData));
@@ -94,6 +98,18 @@ Job createClientJob(int clientId)
         }
 
         job.inputNumber = inputNumber;
+    }
+
+    cout << "Run after Job ID (0 = run now): ";
+    cin >> job.dependsOn;
+
+    if (cin.fail())
+    {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        cout << "Invalid input!" << endl;
+        return {};
     }
 
     // Validate job

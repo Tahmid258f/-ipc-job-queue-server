@@ -83,6 +83,7 @@ Every System V message structure must begin with long mtype. The same structures
         long long startMs;     // set when a worker takes it
         long long endMs;       // set when it finishes
         int cpuUs;             // CPU time of the job's child process
+        int dependsOn;         // job ID this job runs after, 0 = run now
     };
 
     struct JobMessage
@@ -109,9 +110,24 @@ Job type mapping:
 | 4 | Sorting | list of integers |
 | 5 | Fibonacci | 0 to 44 terms |
 | 6 | Sleep | 1 to 60 seconds |
-| 7 | Count | 1 = with the semaphore, 0 = without (race condition demo) |
+| 7 | Word Count | path of a text file (in `inputData`, relative to the project folder) |
+| 8 | Count | 1 = with the semaphore, 0 = without (race condition demo) |
 
-Job status: PENDING, RUNNING, COMPLETED, FAILED, CANCELLED, TIMED_OUT.
+Job status: PENDING, RUNNING, COMPLETED, FAILED, CANCELLED, TIMED_OUT, WAITING (waiting for another job, see Job Dependencies).
+
+### Job Dependencies ("run B after A")
+
+A job can name another job it runs after (`dependsOn`). The terminal client asks "Run after Job ID (0 = run now)", and both web forms have an optional "Run after job" field.
+
+1. **Submit:** the job it waits for must be on the shared-memory board, otherwise the job is refused ("Job N was not found"). On the Client page it must also be one of this client's own jobs. The sender adds the job to the board as **WAITING** (result "Waiting for Job N") and does **not** put it on the message queue yet.
+2. **Release:** on every 500 ms timer tick the server locks the semaphore and looks at each WAITING job. When the job it waits for is COMPLETED, the server marks it PENDING and sends it to the job queue with its own priority; a worker then runs it as usual. If the queue is full it stays WAITING and is tried again on the next tick.
+3. **Failed parent:** if the job it waits for ends FAILED, TIMED_OUT or CANCELLED (or is no longer on the board), the job is marked FAILED with "Not run because Job N did not complete" without running, and the server sends this result to the client's result queue so the client is not left waiting.
+
+Chains work the same way (C after B after A). The log shows "Job A completed, sent Job B to the queue". A WAITING job is never dropped from a full board.
+
+### Word Count Job
+
+The worker's job child opens the file with `open()`, reads it in 4 KB blocks with `read()` and closes it with `close()`. It counts new lines, words (runs of characters that are not spaces, tabs or new lines) and bytes, like `wc`, and returns for example `4 lines, 46 words, 251 characters`. If the file cannot be opened or read (missing file, no permission, a folder), the job is FAILED and the result holds the reason from `strerror(errno)`. The path is relative to the folder the server was started in, which is the project root. `samples/sample.txt` is a small file for the demo.
 
 ### Job Timeout and Cancel
 
@@ -251,6 +267,16 @@ Shared memory structure:
         int schedulerMode;              // SCHEDULER_PRIORITY, SCHEDULER_FIFO or SCHEDULER_AGING
     };
 
+### Status Board (pending, running, done)
+
+`jobs[]` in shared memory is the status board, and every change to it is made while holding the semaphore.
+
+1. **PENDING:** the sender (terminal client, web API or workload) locks the semaphore, adds the job as PENDING (`addPendingJob`), unlocks, and only then calls `msgsnd`. Adding it first means a worker can never take the job before it is on the board. If `msgsnd` fails (for example the queue is full), the sender takes the job off the board again (`removePendingJob`).
+2. **RUNNING:** the worker that receives the job finds the same entry by job ID and changes it to RUNNING with its worker ID and start time (`saveJobInSharedMemory`).
+3. **Done:** when the job ends the worker updates the entry to COMPLETED, FAILED, TIMED_OUT or CANCELLED.
+
+When the board is full (100 jobs), the oldest finished job is dropped; PENDING and RUNNING jobs are never dropped. `GET /api/dashboard` returns `board: {pending, running, done}` counted from the board, and the Overview's Pending card shows the pending count. The queue's own message count (`msgctl IPC_STAT`) is still shown in the IPC Resources section.
+
 ### Race Condition Demo
 
 The web page has a "Race Condition Demo" card. `POST /api/race` with `{"lock": true}` or `{"lock": false}` resets `raceCounter` and sends 3 Count jobs, one for each worker.
@@ -373,7 +399,7 @@ Testing should cover:
 - IPC cleanup.
 - Worker process termination.
 
-Run all tests with `make test` (stop the server first). It runs 23 checks: the unit tests, the queue tests, and server tests with a real server, two clients at the same time, worker crash and restart, graceful shutdown and IPC cleanup. If `bin/web_api` is built (`make backend`), it also runs `tests/test_web_api.py` against the real web API: two web clients, each sees and cancels only its own jobs, and the worker endpoint and log filter work.
+Run all tests with `make test` (stop the server first). It runs 26 checks: the unit tests (including the word count test), the dependency test (a job waits on the board, runs only after the first job ends, an unknown job ID is refused, a job after a failed job fails without running), the status board test (a sent job is PENDING on the board, a refused job is taken off, the worker moves the same entry to COMPLETED), the queue tests, and server tests with a real server, two clients at the same time, worker crash and restart, graceful shutdown and IPC cleanup. If `bin/web_api` is built (`make backend`), it also runs `tests/test_web_api.py` against the real web API: two web clients, each sees and cancels only its own jobs, and the worker endpoint and log filter work.
 
 ### 13. Important Development Rules
 

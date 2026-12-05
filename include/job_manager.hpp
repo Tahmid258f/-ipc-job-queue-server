@@ -13,6 +13,7 @@ bool validateJob(const Job &job);
 std::string jobProblem(const Job &job);
 
 std::string jobTypeName(int type);
+bool hasTextInput(int type);
 std::string priorityName(int priority);
 
 long long currentTimeMs();

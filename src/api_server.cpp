@@ -147,7 +147,7 @@ bool buildJob(
 
     const string &input = formData.at("input");
 
-    if (type == SORTING)
+    if (hasTextInput(type))
     {
         if (input.empty() ||
             input.length() >= sizeof(job.inputData))
@@ -169,7 +169,7 @@ bool buildJob(
         static_cast<JobPriority>(priority),
         inputNumber);
 
-    if (type == SORTING)
+    if (hasTextInput(type))
     {
         strncpy(
             job.inputData,

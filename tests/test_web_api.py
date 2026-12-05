@@ -116,6 +116,29 @@ check(sorted_job is not None and sorted_job["result"] == "1 3 7 9", "client B ge
 status, answer = call("POST", "/api/client/jobs/%d/cancel" % fact_id, token=token_a)
 check(status == 409, "a finished job cannot be cancelled")
 
+status, word_job = call("POST", "/api/client/jobs", {"jobType": 7, "priority": 2, "inputData": "samples/sample.txt"}, token_a)
+status2, missing_job = call("POST", "/api/client/jobs", {"jobType": 7, "priority": 2, "inputData": "samples/no_such_file.txt"}, token_a)
+status3, empty_job = call("POST", "/api/client/jobs", {"jobType": 7, "priority": 2, "inputData": ""}, token_a)
+check(status == 200 and status2 == 200 and status3 == 400, "word count jobs are sent and an empty path is refused")
+
+counted = wait_for(token_a, word_job.get("jobId"), ["COMPLETED", "FAILED"], 15)
+check(counted is not None and counted["result"] == "4 lines, 46 words, 251 characters" and counted["input"] == "samples/sample.txt", "client A gets the word count of the sample file")
+
+status, parent_job = call("POST", "/api/client/jobs", {"jobType": 6, "priority": 1, "value": 2}, token_a)
+status2, child_job = call("POST", "/api/client/jobs", {"jobType": 1, "priority": 1, "value": 6, "dependsOn": parent_job.get("jobId")}, token_a)
+status3, stolen = call("POST", "/api/client/jobs", {"jobType": 1, "priority": 1, "value": 6, "dependsOn": parent_job.get("jobId")}, token_b)
+status4, unknown = call("POST", "/api/client/jobs", {"jobType": 1, "priority": 1, "value": 6, "dependsOn": 999999999}, token_a)
+check(status == 200 and status2 == 200 and status3 == 400 and status4 == 400, "a client can make a job wait for its own job only")
+
+waiting = job_of(token_a, child_job.get("jobId"))
+check(waiting is not None and waiting["status"] == "WAITING" and waiting["dependsOn"] == parent_job.get("jobId"), "the second job shows WAITING and which job it waits for")
+
+child = wait_for(token_a, child_job.get("jobId"), ["COMPLETED", "FAILED"], 15)
+check(child is not None and child["status"] == "COMPLETED" and child["result"] == "720", "the second job runs after the first one")
+
+missing = wait_for(token_a, missing_job.get("jobId"), ["COMPLETED", "FAILED"], 15)
+check(missing is not None and missing["status"] == "FAILED" and missing["result"].startswith("Cannot open file"), "a word count of a missing file is FAILED")
+
 status, workers = call("GET", "/api/workers")
 statuses = [worker["status"] for worker in workers.get("workers", [])]
 check(status == 200 and len(statuses) == 3 and all(s in ["IDLE", "BUSY", "RESTARTING", "CRASHED"] for s in statuses), "the worker endpoint shows 3 workers")

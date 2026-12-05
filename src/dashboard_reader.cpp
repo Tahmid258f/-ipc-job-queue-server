@@ -26,6 +26,7 @@ const char* getJobTypeName(JobType type)
         case SORTING: return "Sorting";
         case FIBONACCI: return "Fibonacci";
         case SLEEP: return "Sleep";
+        case WORD_COUNT: return "Word Count";
         case COUNT: return "Count";
         default: return "Unknown";
     }
@@ -44,6 +45,7 @@ const char* getJobStatusName(JobStatus status)
         case FAILED: return "FAILED";
         case CANCELLED: return "CANCELLED";
         case TIMED_OUT: return "TIMEOUT";
+        case WAITING: return "WAITING";
         default: return "UNKNOWN";
     }
 }

@@ -14,6 +14,8 @@
 #include <cerrno>
 #include <cstdio>
 #include <ctime>
+#include <cstring>
+#include <fcntl.h>
 
 #include "worker.hpp"
 #include "job.hpp"
@@ -319,6 +321,61 @@ void countWithOthers(bool useLock)
 }
 
 // ==================================
+// WORD COUNT
+// ==================================
+bool countWords(const char *path, string &result)
+{
+    int fd = open(path, O_RDONLY);
+
+    if (fd == -1)
+    {
+        result = "Cannot open file: " + string(strerror(errno));
+        return false;
+    }
+
+    char buffer[4096];
+    long long lines = 0;
+    long long words = 0;
+    long long characters = 0;
+    bool inWord = false;
+    ssize_t n;
+
+    while ((n = read(fd, buffer, sizeof(buffer))) > 0)
+    {
+        for (ssize_t i = 0; i < n; i++)
+        {
+            char c = buffer[i];
+            characters++;
+
+            if (c == '\n')
+                lines++;
+
+            if (c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\v' || c == '\f')
+            {
+                inWord = false;
+            }
+            else if (!inWord)
+            {
+                inWord = true;
+                words++;
+            }
+        }
+    }
+
+    if (n == -1)
+    {
+        result = "Cannot read file: " + string(strerror(errno));
+        close(fd);
+        return false;
+    }
+
+    close(fd);
+
+    result = to_string(lines) + " lines, " + to_string(words) + " words, " + to_string(characters) + " characters";
+    return true;
+}
+
+// ==================================
 // EXECUTE JOB
 // ==================================
 bool executeJob(Job &job, int workerId)
@@ -327,6 +384,7 @@ bool executeJob(Job &job, int workerId)
     job.workerPid = getpid();
 
     string result;
+    bool failed = false;
 
     switch (job.jobType)
     {
@@ -433,12 +491,17 @@ bool executeJob(Job &job, int workerId)
             }
             break;
 
+        case WORD_COUNT:
+            failed = !countWords(job.inputData, result);
+            break;
+
         default:
             result = "Unknown job type";
             break;
     }
 
-    if (result == "Invalid factorial input" ||
+    if (failed ||
+        result == "Invalid factorial input" ||
         result == "Invalid summation input" ||
         result == "Invalid sorting input" ||
         result == "Invalid Fibonacci input" ||
@@ -758,8 +821,8 @@ void runWorker(
                 continue;
             }
 
-            // Add Job to Shared Memory
-            bool added = addJobToSharedMemory(sharedData, job);
+            // Move Job from PENDING to RUNNING in Shared Memory
+            bool added = saveJobInSharedMemory(sharedData, job);
 
             // Update Worker Status to BUSY
             if (added)

@@ -93,6 +93,89 @@ void ageWaitingJobs(int queueId)
     }
 }
 
+void releaseWaitingJobs(SharedMemoryData *sharedData, int semid, int queueId, int resultQueueId)
+{
+    vector<Job> ready;
+    vector<Job> blocked;
+
+    if (!lockSharedMemory(semid))
+        return;
+
+    for (int i = 0; i < sharedData->jobCount; i++)
+    {
+        Job &job = sharedData->jobs[i];
+
+        if (job.status != WAITING)
+            continue;
+
+        int parent = -1;
+
+        for (int j = 0; j < sharedData->jobCount; j++)
+        {
+            if (sharedData->jobs[j].jobId == job.dependsOn)
+                parent = j;
+        }
+
+        if (parent != -1 && sharedData->jobs[parent].status == COMPLETED)
+        {
+            job.status = PENDING;
+            job.result[0] = '\0';
+            ready.push_back(job);
+        }
+        else if (parent == -1 ||
+                 (sharedData->jobs[parent].status != PENDING &&
+                  sharedData->jobs[parent].status != RUNNING &&
+                  sharedData->jobs[parent].status != WAITING))
+        {
+            job.status = FAILED;
+            job.endMs = currentTimeMs();
+            snprintf(job.result, sizeof(job.result), "Not run because Job %d did not complete", job.dependsOn);
+            blocked.push_back(job);
+        }
+    }
+
+    unlockSharedMemory(semid);
+
+    for (Job &job : ready)
+    {
+        JobMessage message{};
+        message.mtype = job.priority;
+        message.job = job;
+
+        if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) == -1)
+        {
+            if (lockSharedMemory(semid))
+            {
+                for (int i = 0; i < sharedData->jobCount; i++)
+                {
+                    if (sharedData->jobs[i].jobId == job.jobId)
+                    {
+                        sharedData->jobs[i].status = WAITING;
+                        snprintf(sharedData->jobs[i].result, sizeof(sharedData->jobs[i].result), "Waiting for Job %d", job.dependsOn);
+                    }
+                }
+
+                unlockSharedMemory(semid);
+            }
+
+            continue;
+        }
+
+        writeLog("Job " + to_string(job.dependsOn) + " completed, sent Job " + to_string(job.jobId) + " to the queue");
+    }
+
+    for (Job &job : blocked)
+    {
+        JobMessage message{};
+        message.mtype = job.clientId;
+        message.job = job;
+
+        msgsnd(resultQueueId, &message, sizeof(Job), IPC_NOWAIT);
+
+        writeLog("Job " + to_string(job.jobId) + " was not run because Job " + to_string(job.dependsOn) + " did not complete");
+    }
+}
+
 // Create System V message queue
 int createMessageQueue()
 {
@@ -448,6 +531,9 @@ void startServer()
 
                     if (sharedData->schedulerMode == SCHEDULER_AGING && !serverShutdownRequested)
                         ageWaitingJobs(queueId);
+
+                    if (!serverShutdownRequested)
+                        releaseWaitingJobs(sharedData, semid, queueId, resultQueueId);
 
                     long long now = currentTimeMs();
 

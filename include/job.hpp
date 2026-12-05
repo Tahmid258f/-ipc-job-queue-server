@@ -9,7 +9,8 @@ enum JobStatus
     COMPLETED,
     FAILED,
     CANCELLED,
-    TIMED_OUT
+    TIMED_OUT,
+    WAITING
 };
 
 // Job priority
@@ -36,6 +37,7 @@ enum JobType
     SORTING,
     FIBONACCI,
     SLEEP,
+    WORD_COUNT,
     COUNT
 };
 
@@ -61,6 +63,8 @@ struct Job
     long long startMs;
     long long endMs;
     int cpuUs;
+
+    int dependsOn;
 };
 
 // System V message structure

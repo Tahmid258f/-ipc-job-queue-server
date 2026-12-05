@@ -50,6 +50,7 @@ runTest test_worker
 runTest test_worker_signal
 runTest test_semaphore
 runTest test_client_registry
+runTest test_word_count
 runTest test_shared_memory
 
 echo "Queue tests"
@@ -70,15 +71,15 @@ fi
 runTest test_worker_queue
 runTest test_shared_memory_reader
 
-if printf '1\n1\n1\n5\n3\n' | ./bin/client 2>&1 | tee -a $LOG | grep -q "^Result: 120$"; then
+if printf '1\n1\n1\n5\n0\n3\n' | ./bin/client 2>&1 | tee -a $LOG | grep -q "^Result: 120$"; then
     checkResult client_gets_result yes
 else
     checkResult client_gets_result no
 fi
 
-printf '1\n3\n1\n100\n3\n' | ./bin/client > build/client_a.log 2>&1 &
+printf '1\n3\n1\n100\n0\n3\n' | ./bin/client > build/client_a.log 2>&1 &
 CLIENT_A=$!
-printf '1\n5\n2\n10\n3\n' | ./bin/client > build/client_b.log 2>&1 &
+printf '1\n5\n2\n10\n0\n3\n' | ./bin/client > build/client_b.log 2>&1 &
 CLIENT_B=$!
 wait $CLIENT_A
 wait $CLIENT_B
@@ -97,6 +98,14 @@ runTest test_job_timeout
 runTest test_race
 runTest test_scheduler
 runTest test_ipc_info
+
+if ./$TEST_DIR/test_status_board --server >> $LOG 2>&1; then
+    checkResult test_status_board yes
+else
+    checkResult test_status_board no
+fi
+
+runTest test_dependencies
 runTest test_worker_restart
 
 if [ -x bin/web_api ] && command -v python3 > /dev/null; then

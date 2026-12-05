@@ -129,7 +129,7 @@ function displayJobs(jobs) {
 function displaySummary(jobs) {
     const count = statuses => jobs.filter(job => statuses.includes(job.status)).length;
 
-    setText(document.getElementById("sumPending"), count(["PENDING"]));
+    setText(document.getElementById("sumPending"), count(["PENDING", "WAITING"]));
     setText(document.getElementById("sumRunning"), count(["RUNNING"]));
     setText(document.getElementById("sumCompleted"), count(["COMPLETED"]));
     setText(document.getElementById("sumFailed"), count(["FAILED", "TIMEOUT", "CANCELLED"]));

@@ -81,8 +81,9 @@ bool addJobToSharedMemory(SharedMemoryData *sharedData, const Job &job)
 
         for (int i = 0; i < sharedData->jobCount; i++)
         {
-            if (sharedData->jobs[i].status == COMPLETED ||
-                sharedData->jobs[i].status == FAILED)
+            if (sharedData->jobs[i].status != PENDING &&
+                sharedData->jobs[i].status != RUNNING &&
+                sharedData->jobs[i].status != WAITING)
             {
                 oldest = i;
                 break;
@@ -110,6 +111,49 @@ bool addJobToSharedMemory(SharedMemoryData *sharedData, const Job &job)
          << job.jobId << endl;
 
     return true;
+}
+
+bool saveJobInSharedMemory(SharedMemoryData *sharedData, const Job &job)
+{
+    if (sharedData == nullptr)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < sharedData->jobCount; i++)
+    {
+        if (sharedData->jobs[i].jobId == job.jobId)
+        {
+            sharedData->jobs[i] = job;
+            return true;
+        }
+    }
+
+    return addJobToSharedMemory(sharedData, job);
+}
+
+bool removeJobFromSharedMemory(SharedMemoryData *sharedData, int jobId)
+{
+    if (sharedData == nullptr)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < sharedData->jobCount; i++)
+    {
+        if (sharedData->jobs[i].jobId == jobId)
+        {
+            for (int j = i; j < sharedData->jobCount - 1; j++)
+            {
+                sharedData->jobs[j] = sharedData->jobs[j + 1];
+            }
+
+            sharedData->jobCount--;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool updateJobInSharedMemory(SharedMemoryData *sharedData, const Job &job)

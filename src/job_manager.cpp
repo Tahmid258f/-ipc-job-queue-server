@@ -22,12 +22,25 @@ string jobProblem(const Job &job)
         return "Client ID is missing";
 
     if (job.jobType < FACTORIAL || job.jobType > COUNT)
-        return "Job type must be 1 to 7";
+        return "Choose a job type from the list";
 
     if (job.priority < HIGH || job.priority > LOW)
         return "Priority must be High, Normal or Low";
 
-    if (job.jobType == SORTING)
+    if (job.dependsOn < 0)
+        return "Run after needs a job ID, or nothing";
+
+    if (job.jobType == WORD_COUNT)
+    {
+        string path = job.inputData;
+
+        if (path.empty())
+            return "Enter a file path, for example samples/sample.txt";
+
+        if (path.find('\n') != string::npos || path.find('\r') != string::npos)
+            return "The file path must be on one line";
+    }
+    else if (job.jobType == SORTING)
     {
         if (job.inputData[0] == '\0')
             return "Enter numbers to sort, for example 9 3 7 1";
@@ -79,8 +92,14 @@ string jobTypeName(int type)
     if (type == SORTING) return "Sorting";
     if (type == FIBONACCI) return "Fibonacci";
     if (type == SLEEP) return "Sleep";
+    if (type == WORD_COUNT) return "Word Count";
     if (type == COUNT) return "Count";
     return "Unknown";
+}
+
+bool hasTextInput(int type)
+{
+    return type == SORTING || type == WORD_COUNT;
 }
 
 long long currentTimeMs()
@@ -128,7 +147,7 @@ void displayJob(const Job &job)
     cout << "Priority: " << job.priority << endl;
     cout << "Status: " << job.status << endl;
     cout << "Input Number: " << job.inputNumber << endl;
-    if (job.jobType == SORTING)
+    if (hasTextInput(job.jobType))
     {
         cout << "Input Data: " << job.inputData << endl;
     }

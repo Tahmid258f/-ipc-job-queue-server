@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Client Dashboard · IPC Job Queue Server</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/style.css?v=2">
+    <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 
 <body>
@@ -72,6 +72,7 @@
                             <option value="4">Sorting</option>
                             <option value="5">Fibonacci</option>
                             <option value="6">Sleep</option>
+                            <option value="7">Word Count</option>
                         </select>
                     </div>
 
@@ -90,6 +91,14 @@
                             <option value="2" selected>Normal</option>
                             <option value="3">Low</option>
                         </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dependsOn">Run after job <span class="optional">(optional)</span></label>
+                        <input type="text" id="dependsOn" inputmode="numeric" autocomplete="off"
+                            placeholder="Job ID" aria-describedby="dependsHint dependsError">
+                        <p class="field-hint" id="dependsHint">Starts only after one of your jobs completes</p>
+                        <p class="field-error" id="dependsError"></p>
                     </div>
 
                     <button id="submitJob" type="submit">Submit Job</button>
@@ -138,9 +147,9 @@
 
     </main>
 
-    <script src="js/common.js?v=2"></script>
-    <script src="js/client.js?v=2"></script>
-    <script src="js/app.js?v=2"></script>
+    <script src="js/common.js?v=5"></script>
+    <script src="js/client.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
 
 </body>
 </html>

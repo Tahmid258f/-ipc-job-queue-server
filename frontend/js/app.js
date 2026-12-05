@@ -4,10 +4,12 @@ const jobTypes = {
     3: { name: "Summation", hint: "Adds 1 to N. A whole number 0 or greater", example: "100" },
     4: { name: "Sorting", hint: "Whole numbers separated by spaces", example: "9 3 7 1" },
     5: { name: "Fibonacci", hint: "Number of terms, from 0 to 44", example: "10", max: 44, unit: " terms" },
-    6: { name: "Sleep", hint: "Seconds to wait, from 1 to 60. Jobs longer than 10 seconds time out", example: "3", min: 1, max: 60, unit: " seconds" }
+    6: { name: "Sleep", hint: "Seconds to wait, from 1 to 60. Jobs longer than 10 seconds time out", example: "3", min: 1, max: 60, unit: " seconds" },
+    7: { name: "Word Count", hint: "Path of a text file, relative to the project folder", example: "samples/sample.txt" }
 };
 
 const SORTING = 4;
+const WORD_COUNT = 7;
 const MAX_NUMBER = 2147483647;
 
 const jobForm = document.getElementById("jobForm");
@@ -16,13 +18,15 @@ const jobValueInput = document.getElementById("jobValue");
 const submitButton = document.getElementById("submitJob");
 const jobError = document.getElementById("jobError");
 const formMessage = document.getElementById("formMessage");
+const dependsInput = document.getElementById("dependsOn");
+const dependsError = document.getElementById("dependsError");
 
 function showHint() {
     const type = jobTypes[jobTypeSelect.value];
 
     document.getElementById("jobHint").textContent = type.hint;
     jobValueInput.placeholder = "e.g. " + type.example;
-    jobValueInput.inputMode = Number(jobTypeSelect.value) === SORTING ? "text" : "numeric";
+    jobValueInput.inputMode = Number(jobTypeSelect.value) === SORTING || Number(jobTypeSelect.value) === WORD_COUNT ? "text" : "numeric";
 }
 
 function showFieldError(message) {
@@ -36,6 +40,18 @@ function showMessage(message, kind) {
 }
 
 function checkInput(jobType, text) {
+    if (jobType === WORD_COUNT) {
+        if (text === "") {
+            return "Enter a file path, for example samples/sample.txt";
+        }
+
+        if (text.length > 255) {
+            return "The file path is too long. Keep it under 255 characters";
+        }
+
+        return "";
+    }
+
     if (text === "") {
         return jobType === SORTING ? "Enter numbers to sort, for example 9 3 7 1" : "Enter a number";
     }
@@ -75,6 +91,17 @@ jobTypeSelect.addEventListener("change", function () {
     showFieldError("");
 });
 
+function showDependsError(message) {
+    dependsError.textContent = message;
+    dependsInput.setAttribute("aria-invalid", message === "" ? "false" : "true");
+}
+
+dependsInput.addEventListener("input", function () {
+    if (dependsError.textContent !== "") {
+        showDependsError("");
+    }
+});
+
 jobValueInput.addEventListener("input", function () {
     if (jobError.textContent !== "") {
         showFieldError("");
@@ -98,6 +125,16 @@ jobForm.addEventListener("submit", async function (event) {
 
     showFieldError("");
 
+    const dependsText = dependsInput.value.trim();
+
+    if (dependsText !== "" && (!/^\d+$/.test(dependsText) || Number(dependsText) < 1 || Number(dependsText) > MAX_NUMBER)) {
+        showDependsError("Enter a job ID, or leave it empty");
+        dependsInput.focus();
+        return;
+    }
+
+    showDependsError("");
+
     const jobData = {
         jobType: jobType,
         priority: Number(document.getElementById("priority").value)
@@ -105,8 +142,14 @@ jobForm.addEventListener("submit", async function (event) {
 
     if (jobType === SORTING) {
         jobData.inputData = text.split(/\s+/).join(" ");
+    } else if (jobType === WORD_COUNT) {
+        jobData.inputData = text;
     } else {
         jobData.value = Number(text);
+    }
+
+    if (dependsText !== "") {
+        jobData.dependsOn = Number(dependsText);
     }
 
     submitButton.disabled = true;
@@ -127,7 +170,11 @@ jobForm.addEventListener("submit", async function (event) {
 
         const result = await response.json();
 
-        if (response.status === 400) {
+        if (response.status === 400 && /^Job \d+ (is not|was not)|^Run after/.test(result.message)) {
+            showDependsError(result.message);
+            dependsInput.focus();
+        }
+        else if (response.status === 400) {
             showFieldError(result.message);
             jobValueInput.focus();
         }
@@ -136,7 +183,13 @@ jobForm.addEventListener("submit", async function (event) {
         }
         else {
             jobValueInput.value = "";
-            showMessage("Job " + result.jobId + " sent to the queue.", "success");
+            dependsInput.value = "";
+
+            if (jobData.dependsOn) {
+                showMessage("Job " + result.jobId + " will run after Job " + jobData.dependsOn + ".", "success");
+            } else {
+                showMessage("Job " + result.jobId + " sent to the queue.", "success");
+            }
             loadDashboardData();
         }
     }

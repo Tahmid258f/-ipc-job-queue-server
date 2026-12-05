@@ -75,6 +75,7 @@ std::string jobStatusName(int status)
     if (status == FAILED) return "FAILED";
     if (status == CANCELLED) return "CANCELLED";
     if (status == TIMED_OUT) return "TIMEOUT";
+    if (status == WAITING) return "WAITING";
     return "UNKNOWN";
 }
 
@@ -126,16 +127,21 @@ bool sendWorkloadJob(int queueId, Job job, long long arrivalMs)
     message.job = job;
     message.job.submitMs = arrivalMs;
 
+    bool onBoard = addPendingJob(message.job);
+
     for (int i = 0; i < 600; i++)
     {
         if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) != -1)
             return true;
 
         if (errno != EAGAIN)
-            return false;
+            break;
 
         usleep(50000);
     }
+
+    if (onBoard)
+        removePendingJob(job.jobId);
 
     return false;
 }
@@ -190,6 +196,14 @@ crow::response sendError(int code, std::string message)
     return crow::response(code, response);
 }
 
+std::string jobInput(const Job &job)
+{
+    if (hasTextInput(job.jobType))
+        return job.inputData;
+
+    return std::to_string(job.inputNumber);
+}
+
 std::string workerStatusName(int status)
 {
     if (status == WORKER_BUSY) return "BUSY";
@@ -236,7 +250,7 @@ crow::response submitWebJob(const crow::request &req, int clientNumber)
     int priority = data["priority"].i();
     int value = 0;
 
-    if (jobType != SORTING)
+    if (!hasTextInput(jobType))
     {
         if (!data.has("value"))
             return sendError(400, "Job value is required");
@@ -246,18 +260,21 @@ crow::response submitWebJob(const crow::request &req, int clientNumber)
 
     Job job = createJob(getpid(), (JobType)jobType, (JobPriority)priority, value);
 
-    if (jobType == SORTING)
+    if (hasTextInput(jobType))
     {
         if (!data.has("inputData"))
-            return sendError(400, "Numbers are required for sorting");
+            return sendError(400, jobType == SORTING ? "Numbers are required for sorting" : "A file path is required");
 
-        std::string numbers = data["inputData"].s();
+        std::string text = data["inputData"].s();
 
-        if (numbers.size() >= sizeof(job.inputData))
-            return sendError(400, "Too many numbers");
+        if (text.size() >= sizeof(job.inputData))
+            return sendError(400, jobType == SORTING ? "Too many numbers" : "The file path is too long");
 
-        strcpy(job.inputData, numbers.c_str());
+        strcpy(job.inputData, text.c_str());
     }
+
+    if (data.has("dependsOn"))
+        job.dependsOn = data["dependsOn"].i();
 
     std::string problem = jobProblem(job);
 
@@ -269,6 +286,15 @@ crow::response submitWebJob(const crow::request &req, int clientNumber)
     if (queueId == -1)
         return sendError(503, "Job server is not running");
 
+    if (job.dependsOn > 0)
+    {
+        if (clientNumber > 0 && !clientOwnsJob(clientNumber, job.dependsOn))
+            return sendError(400, "Job " + std::to_string(job.dependsOn) + " is not one of your jobs");
+
+        if (!jobIsOnBoard(job.dependsOn))
+            return sendError(400, "Job " + std::to_string(job.dependsOn) + " was not found");
+    }
+
     if (!submitJob(queueId, job))
         return sendError(503, "Job queue is full or server stopped. Try again later.");
 
@@ -279,6 +305,7 @@ crow::response submitWebJob(const crow::request &req, int clientNumber)
 
     writeLog("Web API submitted Job " + std::to_string(job.jobId) +
              " (" + jobTypeName(job.jobType) + ", " + priorityName(job.priority) + ")" +
+             (job.dependsOn > 0 ? " to run after Job " + std::to_string(job.dependsOn) : "") +
              (clientNumber > 0 ? " for web client " + std::to_string(clientNumber) : ""));
 
     crow::json::wvalue response;
@@ -508,7 +535,8 @@ int main()
             item["jobType"] = jobTypeName(job.jobType);
             item["priority"] = job.priority;
             item["status"] = jobStatusName(job.status);
-            item["input"] = job.jobType == SORTING ? std::string(job.inputData) : std::to_string(job.inputNumber);
+            item["input"] = jobInput(job);
+            item["dependsOn"] = job.dependsOn;
             item["result"] = job.result;
             item["workerId"] = job.workerId;
             item["cpuUs"] = job.cpuUs;
@@ -596,7 +624,7 @@ int main()
                 item["currentJob"]["jobId"] = job.jobId;
                 item["currentJob"]["jobType"] = jobTypeName(job.jobType);
                 item["currentJob"]["priority"] = job.priority;
-                item["currentJob"]["input"] = job.jobType == SORTING ? std::string(job.inputData) : std::to_string(job.inputNumber);
+                item["currentJob"]["input"] = jobInput(job);
                 addJobTimes(item["currentJob"], job, now);
             }
         }
@@ -701,8 +729,27 @@ int main()
             response["workers"][i]["failedJobs"] = worker.failedJobs;
         }
 
+        int boardPending = 0;
+        int boardRunning = 0;
+        int boardDone = 0;
+
+        for (int i = 0; i < copy.jobCount; i++)
+        {
+            if (copy.jobs[i].status == PENDING || copy.jobs[i].status == WAITING)
+                boardPending++;
+            else if (copy.jobs[i].status == RUNNING)
+                boardRunning++;
+            else
+                boardDone++;
+        }
+
+        response["board"]["pending"] = boardPending;
+        response["board"]["running"] = boardRunning;
+        response["board"]["done"] = boardDone;
+
         response["summary"]["busy"] = busy;
         response["summary"]["queued"] = queued;
+        response["summary"]["pending"] = boardPending;
         response["summary"]["completed"] = completed;
         response["summary"]["failed"] = failed;
 
@@ -773,6 +820,7 @@ int main()
             response["jobs"][count]["status"] = jobStatusName(job.status);
             response["jobs"][count]["workerPid"] = job.workerPid;
             response["jobs"][count]["result"] = job.result;
+            response["jobs"][count]["dependsOn"] = job.dependsOn;
             response["jobs"][count]["submitMs"] = (double)job.submitMs;
             response["jobs"][count]["startMs"] = (double)job.startMs;
             response["jobs"][count]["endMs"] = (double)job.endMs;

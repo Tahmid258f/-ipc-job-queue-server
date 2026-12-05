@@ -7,6 +7,7 @@
 #include "client_ipc.hpp"
 #include "ipc_config.hpp"
 #include "job_manager.hpp"
+#include "shared_access.hpp"
 
 using namespace std;
 
@@ -48,10 +49,35 @@ bool submitJob(int queueId, const Job &job)
     message.job = job;
     message.job.submitMs = currentTimeMs();
 
+    if (job.dependsOn > 0)
+    {
+        if (!jobIsOnBoard(job.dependsOn))
+        {
+            cout << "Job " << job.dependsOn << " was not found." << endl;
+            return false;
+        }
+
+        if (!addPendingJob(message.job))
+        {
+            cout << "Could not add the job to the status board." << endl;
+            return false;
+        }
+
+        cout << "Job " << job.jobId << " will run after Job " << job.dependsOn << "." << endl;
+        return true;
+    }
+
+    bool onBoard = addPendingJob(message.job);
+
     // Send job to message queue
     if (msgsnd(queueId, &message, sizeof(Job), IPC_NOWAIT) == -1)
     {
-        if (errno == EAGAIN)
+        int sendError = errno;
+
+        if (onBoard)
+            removePendingJob(job.jobId);
+
+        if (sendError == EAGAIN)
             cout << "Job queue is full. Try again later." << endl;
         else
             perror("msgsnd failed");

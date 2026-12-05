@@ -1,4 +1,5 @@
 #include <string>
+#include <cstdio>
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #include <sys/sem.h>
@@ -59,4 +60,77 @@ std::string schedulerName(int mode)
     if (mode == SCHEDULER_FIFO) return "fifo";
     if (mode == SCHEDULER_AGING) return "aging";
     return "priority";
+}
+
+bool addPendingJob(const Job &job)
+{
+    int semid;
+    SharedMemoryData *sharedData = openSharedMemory(semid);
+
+    if (sharedData == nullptr)
+        return false;
+
+    bool added = false;
+
+    if (lockSharedMemory(semid))
+    {
+        Job pending = job;
+        pending.status = PENDING;
+
+        if (job.dependsOn > 0)
+        {
+            pending.status = WAITING;
+            snprintf(pending.result, sizeof(pending.result), "Waiting for Job %d", job.dependsOn);
+        }
+
+        added = addJobToSharedMemory(sharedData, pending);
+        unlockSharedMemory(semid);
+    }
+
+    shmdt(sharedData);
+
+    return added;
+}
+
+void removePendingJob(int jobId)
+{
+    int semid;
+    SharedMemoryData *sharedData = openSharedMemory(semid);
+
+    if (sharedData == nullptr)
+        return;
+
+    if (lockSharedMemory(semid))
+    {
+        removeJobFromSharedMemory(sharedData, jobId);
+        unlockSharedMemory(semid);
+    }
+
+    shmdt(sharedData);
+}
+
+bool jobIsOnBoard(int jobId)
+{
+    int semid;
+    SharedMemoryData *sharedData = openSharedMemory(semid);
+
+    if (sharedData == nullptr)
+        return false;
+
+    bool found = false;
+
+    if (lockSharedMemory(semid))
+    {
+        for (int i = 0; i < sharedData->jobCount; i++)
+        {
+            if (sharedData->jobs[i].jobId == jobId)
+                found = true;
+        }
+
+        unlockSharedMemory(semid);
+    }
+
+    shmdt(sharedData);
+
+    return found;
 }

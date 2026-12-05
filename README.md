@@ -2,20 +2,21 @@
 
 A job queue server in C++ built on System V IPC, made for the CSE 322 Operating Systems Lab.
 
-Clients send jobs (Factorial, Prime Check, Summation, Sorting, Fibonacci, Sleep) to a message queue. A server forks three worker processes that take jobs from the queue, run each one in its own child process and send the result back on a result queue to the client that asked for it. Shared memory, protected by a semaphore, holds the live state of the workers and jobs, and three web dashboards show it.
+Clients send jobs (Factorial, Prime Check, Summation, Sorting, Fibonacci, Sleep, Word Count of a file) to a message queue. A server forks three worker processes that take jobs from the queue, run each one in its own child process and send the result back on a result queue to the client that asked for it. Shared memory, protected by a semaphore, holds the live state of the workers and jobs, and three web dashboards show it.
 
 ## Features
 
 - **Message queues:** a job queue (`mtype` = priority) and a result queue (`mtype` = client PID), so every client gets only its own results.
 - **Worker processes:** three workers created with `fork()`. Crashed workers are restarted after 2 seconds (at most 5 times), and the job they were running is marked FAILED.
-- **Shared memory and semaphore:** live worker and job state, protected by a System V semaphore with `SEM_UNDO`.
+- **Shared memory and semaphore:** a status board of every job (pending, running, done) and the workers, protected by a System V semaphore with `SEM_UNDO`.
 - **Signals:** Ctrl+C (SIGINT) shuts the server down cleanly, workers stop on SIGTERM, jobs time out after 10 seconds (SIGALRM) and can be cancelled (SIGUSR1).
 - **Scheduling:** Priority, FIFO and Priority with aging, switchable at run time, plus a comparison workload.
 - **Metrics:** wait time, turnaround time, throughput and CPU time per job (from `wait4()`).
+- **Job dependencies:** "run B after A". B waits on the shared-memory board (WAITING) and the server sends it to the queue only when A has COMPLETED; if A fails, B fails without running.
 - **Race condition demo:** three workers add to one counter with and without the semaphore.
 - **IPC resource viewer:** the queues, shared memory and semaphore read live with `IPC_STAT`, like `ipcs`.
 - **Three web dashboards:** Overview, Client and Workers (see below).
-- **Tests:** `make test` (23 checks) and `make stress` (5 clients × 50 jobs).
+- **Tests:** `make test` (26 checks) and `make stress` (5 clients × 50 jobs).
 
 ## Requirements
 
@@ -79,7 +80,7 @@ Stop the server with Ctrl+C. It stops the workers and removes all IPC objects.
 Stop the server first.
 
 ```bash
-make test       # 23 checks; the web API test runs when bin/web_api is built
+make test       # 26 checks; the web API test runs when bin/web_api is built
 make stress     # 5 clients × 50 jobs: nothing lost, duplicated or wrong, IPC cleaned up
 ```
 
@@ -90,7 +91,7 @@ The full output is in `build/test_output.log`.
 | Method and path | Purpose |
 |---|---|
 | `POST /api/clients` | Register a web client, returns `clientId` and `token` |
-| `POST /api/client/jobs` | Send a job as this client (`X-Client-Token` header) |
+| `POST /api/client/jobs` | Send a job as this client (`X-Client-Token` header); optional `dependsOn` job ID |
 | `GET /api/client/jobs` | This client's jobs only |
 | `POST /api/client/jobs/<id>/cancel` | Cancel this client's running job |
 | `GET /api/workers` | Worker status, current jobs, restarts, recent jobs |
@@ -109,6 +110,7 @@ The full output is in `build/test_output.log`.
 | `run.sh` | Starts the server, web API and page server together (`make run`) |
 | `backend/src/api_server.cpp` | Crow web API |
 | `frontend/` | `index.html`, `client.html`, `workers.html`, CSS and JavaScript |
+| `samples/` | `sample.txt`, a small text file for the Word Count job |
 | `tests/` | Test programs, `run_tests.sh`, `stress.sh`, `test_web_api.py` |
 | `docs/PROJECT_ARCHITECTURE.md` | How everything works |
 | `DEPLOY.md` | Build and run steps in detail |

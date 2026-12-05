@@ -8,5 +8,8 @@
 SharedMemoryData *openSharedMemory(int &semid);
 bool setSchedulerMode(int mode);
 std::string schedulerName(int mode);
+bool addPendingJob(const Job &job);
+bool jobIsOnBoard(int jobId);
+void removePendingJob(int jobId);
 
 #endif

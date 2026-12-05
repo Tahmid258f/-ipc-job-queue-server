@@ -1,0 +1,4 @@
+A message queue lets processes send each other small messages.
+The server puts every job on the queue, and a worker takes it off.
+Shared memory holds the status board, and a semaphore keeps it safe.
+When a worker crashes, the server starts a new one.

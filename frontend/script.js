@@ -47,7 +47,7 @@ function setServerStatus(online) {
 function displaySummary(data) {
     document.getElementById("sumWorkers").textContent = data.totalWorkers;
     document.getElementById("sumBusy").textContent = data.summary.busy + " busy";
-    document.getElementById("sumQueued").textContent = data.summary.queued;
+    document.getElementById("sumQueued").textContent = data.summary.pending;
     document.getElementById("sumCompleted").textContent = data.summary.completed;
     document.getElementById("sumFailed").textContent = data.summary.failed;
     document.getElementById("sumFailed").classList.toggle("has-failed", data.summary.failed > 0);

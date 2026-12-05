@@ -64,5 +64,7 @@ void detachSharedMemory(SharedMemoryData *sharedData);
 
 bool addJobToSharedMemory(SharedMemoryData *sharedData, const Job &job);
 bool updateJobInSharedMemory(SharedMemoryData *sharedData, const Job &job);
+bool saveJobInSharedMemory(SharedMemoryData *sharedData, const Job &job);
+bool removeJobFromSharedMemory(SharedMemoryData *sharedData, int jobId);
 
 #endif
