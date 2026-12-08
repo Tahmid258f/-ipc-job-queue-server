@@ -119,6 +119,49 @@ All 22 documented test cases, with input, expected and actual result, are in [do
 | `docs/TEST_CASES.md` | Documented test cases and results |
 | `DEPLOY.md` | Build and run steps in detail |
 
+## Team and Contributions
+
+| Name | Student ID | GitHub | Main work |
+|---|---|---|---|
+| Arpa Bhowmick | 242-115-289 | [arpabhowmick34](https://github.com/Tahmid258f/-ipc-job-queue-server/commits?author=arpabhowmick34) | Message queues and result queue, logging, cleanup, worker restart and job retry, schedulers and metrics, timeouts and cancel, race condition demo, Crow web API and web dashboards, test suite and stress test, documentation |
+| Shohidul Islam Tahmid | 242-115-258 | [Tahmid258f](https://github.com/Tahmid258f/-ipc-job-queue-server/commits?author=Tahmid258f) | Project structure and Makefile, server and worker creation with `fork()`, job management, job executor, terminal client, client message queue connection, first web job form and HTTP API |
+| Abdullah As Sayef Tanzim | 242-115-261 | [tanzim1909](https://github.com/Tahmid258f/-ipc-job-queue-server/commits?author=tanzim1909) | Shared memory, semaphore, connecting workers to shared memory, first worker monitoring dashboard (`dashboard_reader`), unit tests for workers, shared memory, semaphore and priority queue |
+
+### Arpa Bhowmick (242-115-289)
+
+- System V message queue server and job scheduling (`backend/src/mq_server.cpp`, `docs/member2_documentation.md`)
+- Result queue so every client gets only its own results (`src/client_ipc.cpp`, `src/worker.cpp`)
+- Logging module with timestamps (`src/logger.cpp`) and the Activity Logs page
+- IPC cleanup at start-up and shutdown (`src/cleanup.cpp`)
+- Worker auto-restart and job retry after a crash (`src/server.cpp`)
+- Job timeout with SIGALRM and cancel with SIGUSR1 (`src/cancel_job.cpp`)
+- FIFO, Priority and Priority with aging schedulers, with wait time, turnaround time and throughput
+- Race condition demo (`src/race_demo.cpp`) and IPC resource viewer (`src/ipc_info.cpp`)
+- Word Count jobs, the status board and job dependencies
+- Crow web API (`backend/src/api_server.cpp`) and the Overview, Client and Workers pages (`frontend/`)
+- `make test`, `make stress`, `make run`, `DEPLOY.md`, `docs/TEST_CASES.md`
+
+### Shohidul Islam Tahmid (242-115-258)
+
+- Project structure, server module and Makefile (`3b4f6a2`, `f67e68e`)
+- Creating and managing the worker processes with `fork()` (`src/server.cpp`, `src/worker.cpp`, `6f2e802`)
+- Job management module and its test (`src/job_manager.cpp`, `src/test_job_manager.cpp`, `ce3be95`)
+- Terminal client with several jobs and job history (`src/client.cpp`, `src/client_main.cpp`, `ba7e3f4`, `4c56d6c`)
+- Client connected to the System V message queue (`src/client_ipc.cpp`, `include/ipc_config.hpp`, `733030e`)
+- Workers receiving jobs from the message queue (`a16ed63`)
+- Job executor for Factorial, Prime Check, Summation, Sorting and Fibonacci, with its test (`src/job_executor.cpp`, `src/test_job_executor.cpp`, `4174add`)
+- First web job submission page and HTTP API on port 8080 (`src/api_server.cpp`, `b2d411a`, `79d9996`)
+- First version of the project architecture document (`6ed8c59`)
+
+### Abdullah As Sayef Tanzim (242-115-261)
+
+- Shared memory module (`src/shared_memory.cpp`, `include/shared_memory.hpp`, `905e98b`)
+- Semaphore module (`src/semaphore.cpp`, `include/semaphore.hpp`, `905e98b`)
+- Workers writing their status and job results to shared memory (`src/worker.cpp`, `905e98b`, `af67a69`)
+- Worker monitoring and results dashboard reading shared memory (`src/dashboard_reader.cpp`, `af67a69`)
+- Tests: `test_shared_memory`, `test_shared_memory_reader`, `test_semaphore`, `test_worker`, `test_worker_signal`, `test_worker_queue`, `test_worker_receive`, `test_execute_job` (`905e98b`) and `test_priority_queue` (`c498354`)
+- Merging the team branches into `integration` (pull request #1)
+
 ## AI Usage and External Sources
 
 **AI tools**

@@ -9,9 +9,9 @@
 
 | Member | Responsibility |
 |---|---|
-| Tahmid | Server, Worker Processes, Process Management, Signal Handling, Cleanup |
-| Tanzim | Message Queue and Client |
-| Arpa | Shared Memory, Semaphore and Logging |
+| Tahmid | Server, Worker Processes, Process Management, Job Manager, Job Executor, Terminal Client |
+| Tanzim | Shared Memory, Semaphore, Worker Status in Shared Memory, Unit Tests |
+| Arpa | Message Queues and Result Queue, Logging, Cleanup, Signals, Scheduling, Web API and Dashboards |
 
 ### 2. Technology
 
@@ -188,7 +188,7 @@ If the Result Queue is full, a worker retries for 1 second and then drops the re
 
 ### 6. Message Queue Responsibilities
 
-Tanzim is responsible for:
+Arpa is responsible for:
 
 - Creating Request Message Queue.
 - Creating Result Message Queue.
@@ -239,7 +239,7 @@ Cleanup (`cleanup.cpp`):
 
 ### 8. Shared Memory and Semaphore
 
-Arpa is responsible for:
+Tanzim is responsible for:
 
 - Creating shared memory.
 - Attaching and detaching shared memory.
@@ -421,4 +421,4 @@ Run all tests with `make test` (stop the server first). It runs 27 checks: the r
 6. No untested code should be merged into main.
 7. Every member must understand and explain their own implementation.
 
-**Document Status: Version 2 – updated to match the code (team responsibilities in section 1 not yet reviewed)**
+**Document Status: Version 2 – updated to match the code (team responsibilities checked against the GitHub commits)**
