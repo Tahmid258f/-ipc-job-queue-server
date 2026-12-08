@@ -60,12 +60,20 @@ int main()
     cout << "\nExpected receive order: HIGH, MEDIUM, LOW"
          << endl;
 
-    // Receive Jobs using negative message type
+    int expectedIds[3] = {103, 102, 101};
+    bool rightOrder = true;
+
     for (int i = 0; i < 3; i++)
     {
         JobMessage received{};
+        ssize_t got = -1;
 
-        if (msgrcv(queueId, &received, sizeof(Job), -3, 0) == -1)
+        for (long type = HIGH; type <= LOW && got == -1; type++)
+        {
+            got = msgrcv(queueId, &received, sizeof(Job), type, IPC_NOWAIT);
+        }
+
+        if (got == -1)
         {
             perror("msgrcv failed");
             return 1;
@@ -73,9 +81,20 @@ int main()
 
         cout << "Received Job ID: " << received.job.jobId
              << " | Priority: " << received.mtype << endl;
+
+        if (received.job.jobId != expectedIds[i])
+        {
+            rightOrder = false;
+        }
     }
 
-    cout << "\nPriority Queue Test completed." << endl;
+    if (!rightOrder)
+    {
+        cout << "\nPriority Queue Test failed: wrong order" << endl;
+        return 1;
+    }
+
+    cout << "\nPriority Queue Test passed" << endl;
 
     return 0;
 }
