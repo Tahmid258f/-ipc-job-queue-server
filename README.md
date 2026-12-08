@@ -87,6 +87,8 @@ make stress     # 5 clients × 50 jobs: nothing lost, duplicated or wrong, IPC c
 
 The full output is in `build/test_output.log`.
 
+All 22 documented test cases, with input, expected and actual result, are in [docs/TEST_CASES.md](docs/TEST_CASES.md).
+
 ## Web API
 
 | Method and path | Purpose |
@@ -114,4 +116,23 @@ The full output is in `build/test_output.log`.
 | `samples/` | `sample.txt`, a small text file for the Word Count job |
 | `tests/` | Test programs, `run_tests.sh`, `stress.sh`, `test_web_api.py` |
 | `docs/PROJECT_ARCHITECTURE.md` | How everything works |
+| `docs/TEST_CASES.md` | Documented test cases and results |
 | `DEPLOY.md` | Build and run steps in detail |
+
+## AI Usage and External Sources
+
+**AI tools**
+
+- **Claude and Claude Code (Anthropic)**, used by arpabhowmick34, to review the code and find bugs, to help write parts of the server, workers, web API, dashboards and tests, and to help write the documentation.
+- **ChatGPT (OpenAI)**, used by other team members for help while developing their parts of the project.
+- Every piece of AI-assisted code was read, built and tested by the team with `make test` and `make stress` before it was committed. Every member can explain the code they submit.
+
+**External libraries and assets**
+
+| Source | Used for | License |
+|---|---|---|
+| [Crow](https://github.com/CrowCpp/Crow) (`backend/external/Crow`) | C++ web framework for the web API | BSD 3-Clause |
+| [Asio](https://think-async.com/Asio/) (`libasio-dev`) | Networking library that Crow needs | Boost Software License |
+| [IBM Plex Sans and Mono](https://github.com/IBM/plex) (`frontend/fonts`) | Fonts for the web dashboards | SIL Open Font License (`frontend/fonts/OFL.txt`) |
+
+Everything else (System V message queues, shared memory, semaphores, `fork()`, signals) uses only the standard Linux system calls.
